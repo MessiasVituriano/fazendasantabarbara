@@ -17,6 +17,7 @@ class Configuracao:
     placa_profundidade_cm: float = 35.0
     camera_fov_graus: float = 68.0
     placa_id: int | None = None
+    modo: str = "real"  # "ficticio": pesos inventados, sem modelos (ver app/ficticio.py)
 
     @classmethod
     def do_ambiente(cls) -> "Configuracao":
@@ -32,4 +33,5 @@ class Configuracao:
             placa_profundidade_cm=float(os.getenv("VISAO_PLACA_PROFUNDIDADE_CM", "35")),
             camera_fov_graus=float(os.getenv("VISAO_CAMERA_FOV_GRAUS", "68")),
             placa_id=int(os.environ["VISAO_PLACA_ID"]) if os.getenv("VISAO_PLACA_ID") else None,
+            modo=os.getenv("VISAO_MODO", "real").strip().lower() or "real",
         )

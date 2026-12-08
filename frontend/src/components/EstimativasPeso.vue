@@ -45,7 +45,7 @@ watch(emAndamento, (sim) => {
     const antes = new Map(estimativas.value.map((e) => [e.id, e.status]))
     await carregar()
     estimativas.value.filter((e) => e.status === 'ESTIMADO' && antes.get(e.id) !== 'ESTIMADO')
-      .forEach((e) => toast.success(`Peso estimado: ~${numero(e.peso_estimado_kg, 0)} kg`, { description: 'Estimativa por foto, não é pesagem de balança.' }))
+      .forEach((e) => toast.success(`Peso estimado: ~${numero(e.peso_estimado_kg, 0)} kg`, { description: e.ficticia ? 'Peso fictício (modo de teste): não representa o animal.' : 'Estimativa por foto, não é pesagem de balança.' }))
     if (Date.now() > limite) clearInterval(consulta)
   }, 5000)
 }, { immediate: true })
@@ -122,7 +122,8 @@ function miniatura(foto) {
             <template v-if="e.status === 'ESTIMADO'">
               <p class="flex flex-wrap items-center gap-2">
                 <span class="text-lg font-semibold tabular-nums">~{{ numero(e.peso_estimado_kg, 0) }} kg</span>
-                <Badge variant="outline" :class="CONFIANCA[e.nivel_confianca].classe">{{ CONFIANCA[e.nivel_confianca].texto }} · {{ numero(e.confianca * 100, 0) }}%</Badge>
+                <Badge v-if="e.ficticia" variant="outline" class="border-dashed border-amber-600/60 text-amber-700 dark:text-amber-400">Peso fictício · modo de teste</Badge>
+                <Badge v-else variant="outline" :class="CONFIANCA[e.nivel_confianca].classe">{{ CONFIANCA[e.nivel_confianca].texto }} · {{ numero(e.confianca * 100, 0) }}%</Badge>
               </p>
               <ul v-if="e.avisos.length" class="space-y-0.5 text-xs text-amber-700 dark:text-amber-400">
                 <li v-for="a in e.avisos" :key="a.codigo" class="flex items-start gap-1"><TriangleAlert class="mt-0.5 size-3 shrink-0" /> {{ a.mensagem }}</li>

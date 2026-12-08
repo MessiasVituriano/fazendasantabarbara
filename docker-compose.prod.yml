@@ -117,6 +117,8 @@ services:
     restart: unless-stopped
     environment:
       VISAO_TOKEN: ${VISAO_TOKEN:-}
+      # ficticio: pesos INVENTADOS, sem modelos (só para usar a tela). real: precisa de segmentador.onnx e placa.
+      VISAO_MODO: ${VISAO_MODO:-real}
       VISAO_SEGMENTADOR_CAMINHO: /modelos/segmentador.onnx
       VISAO_SEGMENTADOR_CLASSE: ${VISAO_SEGMENTADOR_CLASSE:-10}
       VISAO_MODELO_PESO_CAMINHO: /modelos/modelo_peso.json

@@ -27,6 +27,7 @@ const ESTILO = {
       <h3 class="flex flex-wrap items-center gap-1.5 text-sm font-medium">
         {{ item.titulo }}
         <span v-if="item.dados?.estimado" class="rounded border border-dashed px-1.5 text-[11px] font-normal text-muted-foreground">Estimativa · não é balança</span>
+        <span v-if="item.dados?.ficticia" class="rounded border border-dashed border-amber-600/60 px-1.5 text-[11px] font-normal text-amber-700 dark:text-amber-400">Fictício</span>
       </h3>
       <p v-if="item.descricao" class="text-sm text-muted-foreground">{{ item.descricao }}</p>
     </li>
