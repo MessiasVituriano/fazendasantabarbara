@@ -9,6 +9,7 @@ use App\Models\Fazenda;
 use App\Models\Lancamento;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 /** Fazenda de demonstração criada por comando (também em produção), isolada das fazendas reais. */
@@ -41,6 +42,10 @@ class CriarDemoTest extends TestCase
 
     public function test_rodar_de_novo_so_da_acesso_e_recriar_gera_outra_mantendo_quem_tinha_acesso(): void
     {
+        // --recriar apaga a pasta fazendas/{id} da demonstração: sem disco falso, apagaria os arquivos reais
+        // do ambiente de desenvolvimento (lá a demonstração do seeder também é a fazenda 2).
+        Storage::fake(config('pecuaria.fotos.disco'));
+        Storage::fake(config('pecuaria.financeiro.disco_anexos'));
         User::factory()->create(['usuario' => 'messias']);
         $vendedor = User::factory()->caseiro()->create(['usuario' => 'vendedor']);
         $this->artisan('pecuaria:criar-demo', ['--usuario' => ['messias']])->assertSuccessful();

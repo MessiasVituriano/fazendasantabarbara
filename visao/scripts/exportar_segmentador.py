@@ -30,6 +30,9 @@ def main(destino: str) -> None:
     torch.onnx.export(
         SoSaidaPrincipal(modelo), torch.randn(1, 3, TAMANHO, TAMANHO), destino,
         input_names=["imagem"], output_names=["logits"], opset_version=17,
+        # Exportador clássico (TorchScript): o novo (dynamo) gera para este modelo um grafo que o ONNX Runtime
+        # executa em minutos em vez de menos de 1 segundo. O clássico também grava um arquivo só (~45 MB).
+        dynamo=False,
     )
     print(f"Segmentador salvo em {destino} (entrada 1x3x{TAMANHO}x{TAMANHO}, classe vaca = 10)")
 

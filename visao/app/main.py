@@ -11,22 +11,29 @@ from fastapi.responses import JSONResponse
 
 from .config import Configuracao
 from .contrato import ErroEstimativa, RespostaErro, RespostaEstimativa
-from .modelo import ModeloPeso
+from .modelo import carregar_modelo
 from .pipeline import Estimador
+from .referencia import DetectorPlaca
 from .segmentacao import SegmentadorOnnx
 
 log = logging.getLogger("visao")
 
 
 def carregar_estimador(config: Configuracao) -> tuple[Estimador | None, str | None]:
-    """Carrega segmentador e modelo de peso. Sem eles o serviço sobe, responde 503 e /saude diz o que falta."""
+    """Carrega segmentador, placa e modelo de peso. Sem segmentador o serviço sobe, responde 503 e /saude diz o que falta.
+
+    Sem modelo_peso.json calibrado, usa a fórmula da literatura (Schaeffer), que precisa da placa de referência.
+    """
     try:
         segmentador = SegmentadorOnnx(config.segmentador_caminho, config.segmentador_classe, config.segmentador_tamanho)
-        modelo = ModeloPeso.carregar(config.modelo_peso_caminho)
+        modelo = carregar_modelo(config.modelo_peso_caminho)
+        detector = DetectorPlaca(config.placa_lado_cm, config.placa_profundidade_cm, config.camera_fov_graus, config.placa_id)
     except Exception as erro:  # arquivo ausente ou inválido: o serviço continua de pé
         log.error("modelos_indisponiveis erro=%s", erro)
         return None, str(erro)
-    return Estimador(segmentador, modelo), None
+    log.info("modelos_carregados versao_modelo=%s placa_lado_cm=%s profundidade_cm=%s",
+             modelo.versao, config.placa_lado_cm, config.placa_profundidade_cm)
+    return Estimador(segmentador, modelo, detector), None
 
 
 def _erro(status: int, codigo: str, mensagem: str) -> JSONResponse:

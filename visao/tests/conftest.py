@@ -51,3 +51,26 @@ def modelo():
         "faixa_kg": [100, 900],
         "qualidade": {"r2_validacao": 0.8},
     })
+
+
+def colar_placa(imagem: Image.Image, x: int, y: int, lado_px: int, placa_id: int = 7) -> Image.Image:
+    """Cola o marcador ArUco (com margem branca de 1 módulo) na imagem, com o quadrado preto de lado_px."""
+    import cv2
+
+    marcador = cv2.aruco.generateImageMarker(cv2.aruco.getPredefinedDictionary(cv2.aruco.DICT_4X4_50), placa_id, lado_px)
+    margem = lado_px // 6
+    fundo = Image.new("L", (lado_px + 2 * margem, lado_px + 2 * margem), 255)
+    fundo.paste(Image.fromarray(marcador), (margem, margem))
+    imagem.paste(fundo.convert(imagem.mode), (x - margem, y - margem))
+    return imagem
+
+
+def mascara_bovino(largura, altura, tronco, pernas_altura):
+    """Tronco retangular (x0, y0, x1, y1) com quatro pernas finas embaixo."""
+    imagem = Image.new("L", (largura, altura), 0)
+    desenho = ImageDraw.Draw(imagem)
+    x0, y0, x1, y1 = tronco
+    desenho.rectangle(tronco, fill=255)
+    for px in (x0 + 20, x0 + 70, x1 - 90, x1 - 40):
+        desenho.rectangle((px, y1, px + 30, y1 + pernas_altura), fill=255)
+    return np.asarray(imagem) > 0

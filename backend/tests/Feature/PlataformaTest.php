@@ -285,6 +285,10 @@ class PlataformaTest extends TestCase
 
     public function test_excluir_cliente_apaga_tudo_dele_e_preserva_os_outros(): void
     {
+        // A exclusão apaga a pasta fazendas/{id}: sem disco falso, apagaria os arquivos reais do ambiente de
+        // desenvolvimento (a fazenda criada aqui é a 2, a mesma da demonstração do seeder).
+        Storage::fake(config('pecuaria.fotos.disco'));
+        Storage::fake(config('pecuaria.financeiro.disco_anexos'));
         $cliente = Cliente::factory()->create(['nome' => 'Cancelado', 'ativo' => false]);
         $fazenda = Fazenda::factory()->comCatalogo()->create(['cliente_id' => $cliente->id]);
         $soDele = $this->naFazenda($fazenda, function () {

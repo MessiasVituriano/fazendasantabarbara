@@ -137,7 +137,7 @@ function usar() {
 
 const dica = computed(() => (retrato.value
   ? 'Deite o celular na horizontal para o animal caber inteiro.'
-  : 'Animal inteiro, de lado, encaixado na silhueta. Câmera na altura do meio do corpo, sem cerca ou pessoas na frente.'))
+  : 'Animal inteiro, de lado, e a placa da cerca visível na foto. Câmera de frente para a cerca, na altura do meio do corpo.'))
 </script>
 
 <template>
@@ -149,6 +149,9 @@ const dica = computed(() => (retrato.value
         <path d="M70 120 C70 100 90 92 120 92 L270 88 C290 86 300 80 312 70 L332 62 C342 58 352 62 356 72 L366 96 C370 106 366 114 356 116 L338 118 C330 126 322 136 318 150 L314 176 C312 186 306 192 298 194 L296 232 L284 232 L282 198 L250 198 L246 232 L234 232 L232 196 L150 196 L146 232 L134 232 L132 194 L108 192 L104 232 L92 232 L90 188 C78 182 70 168 70 150 L66 128 C60 132 54 144 52 160 L46 160 C48 140 56 124 70 120 Z"
               fill="none" stroke="white" stroke-width="2.5" stroke-dasharray="8 6" opacity="0.85" />
         <line x1="20" y1="240" x2="380" y2="240" stroke="white" stroke-width="1" opacity="0.4" />
+        <!-- Onde a placa da cerca costuma aparecer: lembrete de que ela precisa estar na foto. -->
+        <rect x="350" y="16" width="34" height="34" fill="none" stroke="white" stroke-width="2" stroke-dasharray="4 3" opacity="0.85" />
+        <text x="367" y="62" fill="white" font-size="10" text-anchor="middle" opacity="0.85">placa</text>
       </svg>
       <p class="absolute inset-x-0 bottom-0 bg-black/60 px-3 py-2 text-center text-xs text-white">
         <Smartphone v-if="retrato" class="mr-1 inline size-3.5 rotate-90" />{{ dica }}
@@ -157,7 +160,7 @@ const dica = computed(() => (retrato.value
 
     <div v-else-if="modo === 'arquivo'" class="grid place-items-center gap-3 rounded-lg border border-dashed p-6 text-center">
       <p class="text-sm text-muted-foreground">{{ motivoSemCamera }}</p>
-      <p class="text-xs text-muted-foreground">Fotografe o animal inteiro, de lado, com o celular deitado e na altura do meio do corpo.</p>
+      <p class="text-xs text-muted-foreground">Fotografe o animal inteiro, de lado, com a placa da cerca aparecendo. Celular deitado, de frente para a cerca, na altura do meio do corpo.</p>
       <input ref="seletor" type="file" accept="image/*" capture="environment" class="hidden" @change="arquivoEscolhido">
       <Button @click="seletor.click()"><ImageUp /> Abrir câmera do celular</Button>
     </div>

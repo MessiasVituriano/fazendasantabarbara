@@ -25,7 +25,11 @@ class SegmentadorOnnx:
     def __init__(self, caminho: str, classe: int, tamanho: int):
         import onnxruntime  # importado aqui: os testes rodam sem o runtime
 
-        self._sessao = onnxruntime.InferenceSession(caminho, providers=["CPUExecutionProvider"])
+        opcoes = onnxruntime.SessionOptions()
+        # O nível máximo (padrão, com otimizações de layout) trava a inferência deste modelo no ONNX Runtime 1.32;
+        # o EXTENDED roda em ~0,05 s.
+        opcoes.graph_optimization_level = onnxruntime.GraphOptimizationLevel.ORT_ENABLE_EXTENDED
+        self._sessao = onnxruntime.InferenceSession(caminho, opcoes, providers=["CPUExecutionProvider"])
         self._entrada = self._sessao.get_inputs()[0].name
         self._classe = classe
         self._tamanho = tamanho
