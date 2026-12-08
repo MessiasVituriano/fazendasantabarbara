@@ -68,6 +68,12 @@ class Animal extends Model
         return $this->hasMany(Pesagem::class);
     }
 
+    /** Estimativas por foto: não são pesagens (ver EstimativaPeso). */
+    public function estimativasPeso(): HasMany
+    {
+        return $this->hasMany(EstimativaPeso::class);
+    }
+
     public function eventosReprodutivos(): HasMany
     {
         return $this->hasMany(EventoReprodutivo::class);

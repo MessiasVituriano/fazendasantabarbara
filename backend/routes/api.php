@@ -10,6 +10,7 @@ use App\Http\Controllers\Api\ClienteController;
 use App\Http\Controllers\Api\ContaFinanceiraController;
 use App\Http\Controllers\Api\ConviteController;
 use App\Http\Controllers\Api\EngordaController;
+use App\Http\Controllers\Api\EstimativaPesoController;
 use App\Http\Controllers\Api\EventoReprodutivoController;
 use App\Http\Controllers\Api\FinanceiroController;
 use App\Http\Controllers\Api\FotoAnimalController;
@@ -76,6 +77,12 @@ Route::middleware(['auth:sanctum', 'fazenda'])->group(function () {
     Route::get('animais/{animal}/crescimento', [EngordaController::class, 'animal'])->name('animais.crescimento');
     Route::get('animais/{animal}/fotos', [FotoAnimalController::class, 'index'])->name('animais.fotos.index');
     Route::post('animais/{animal}/fotos', [FotoAnimalController::class, 'store'])->name('animais.fotos.store');
+
+    // Estimativa de peso por foto lateral (assíncrona; nunca vira pesagem de balança).
+    Route::get('animais/{animal}/estimativas-peso', [EstimativaPesoController::class, 'index'])->name('animais.estimativas-peso.index');
+    Route::post('animais/{animal}/estimativas-peso', [EstimativaPesoController::class, 'store'])->middleware('throttle:60,1')->name('animais.estimativas-peso.store');
+    Route::get('animais/{animal}/estimativas-peso/{estimativa}', [EstimativaPesoController::class, 'show'])->name('animais.estimativas-peso.show');
+    Route::post('animais/{animal}/estimativas-peso/{estimativa}/reprocessamento', [EstimativaPesoController::class, 'reprocessar'])->name('animais.estimativas-peso.reprocessamento');
 
     Route::get('manejo/ordenha', [ManejoController::class, 'ordenha'])->name('manejo.ordenha');
     // Destino das saídas de estoque: só id e nome dos lotes ativos (o resto do lote é do gestor).

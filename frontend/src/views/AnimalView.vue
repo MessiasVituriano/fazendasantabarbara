@@ -20,7 +20,9 @@ import GravarTagNfc from '../components/GravarTagNfc.vue'
 import GraficoPeso from '../components/GraficoPeso.vue'
 import LinhaDoTempo from '../components/LinhaDoTempo.vue'
 import CabecalhoPagina from '../components/layout/CabecalhoPagina.vue'
+import EstimativasPeso from '../components/EstimativasPeso.vue'
 import { useEnvio } from '../composables/useEnvio'
+import { useOpcoes } from '../composables/useOpcoes'
 import { turnoAtual } from '../composables/usePeriodoAtual'
 import { useDataMinima } from '../composables/useDataMinima'
 import { useSessao } from '../composables/useSessao'
@@ -31,6 +33,8 @@ const props = defineProps({ id: { type: String, required: true } })
 
 const animal = ref(null)
 const { ehGestor } = useSessao()
+const { opcoes } = useOpcoes()
+const estimativaPorFoto = computed(() => !!opcoes.value?.pecuaria?.estimativa_peso?.ativa)
 const dataMinima = useDataMinima()
 const timeline = ref([])
 const crescimento = ref(null)
@@ -230,6 +234,8 @@ function aplicacaoSalva(aplicacao) {
           <GraficoPeso v-bind="graficoPeso" />
         </CardContent>
       </Card>
+
+      <EstimativasPeso v-if="estimativaPorFoto" :animal="animal" :descricao-animal="descricaoAnimal" @registrar-balanca="abrir('pesagem')" />
 
       <div class="grid gap-4 lg:grid-cols-3">
         <div class="space-y-4">

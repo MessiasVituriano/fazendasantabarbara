@@ -35,4 +35,11 @@ return [
         ],
     ],
 
+    // Serviço de visão computacional (pasta visao/ do repositório) que estima o peso pela foto lateral.
+    'visao' => [
+        'url' => env('VISAO_URL'),
+        'token' => env('VISAO_TOKEN'),
+        'timeout' => (int) env('VISAO_TIMEOUT', 60),
+    ],
+
 ];

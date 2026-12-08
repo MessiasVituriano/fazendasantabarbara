@@ -20,6 +20,8 @@ services:
     depends_on:
       db:
         condition: service_healthy
+      redis:
+        condition: service_healthy
     healthcheck:
       test: ["CMD-SHELL", "curl -fsS http://127.0.0.1/up > /dev/null"]
       interval: 30s
@@ -81,6 +83,52 @@ services:
         limits:
           memory: 256M
 
+  # Fila das estimativas de peso por foto. Sem porta publicada: so a rede interna acessa.
+  redis:
+    image: redis:7-alpine
+    container_name: fazenda-redis-prod
+    restart: unless-stopped
+    # noeviction: job de fila nunca pode ser descartado por falta de memoria.
+    command: ["redis-server", "--appendonly", "yes", "--maxmemory", "64mb", "--maxmemory-policy", "noeviction"]
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    networks:
+      - fazenda-network
+    deploy:
+      resources:
+        limits:
+          memory: 96M
+
+  # Servico de visao (pasta visao/): estimativa de peso por foto lateral. So sobe com o perfil
+  # "estimativa-peso" (o deploy.sh liga quando PECUARIA_ESTIMATIVA_PESO_ATIVA=true no .env).
+  # Os modelos ficam em visao/modelos no servidor (fora do git): segmentador.onnx e modelo_peso.json.
+  visao:
+    profiles: ["estimativa-peso"]
+    build:
+      context: ./visao
+    image: fazenda-visao:prod
+    container_name: fazenda-visao-prod
+    restart: unless-stopped
+    environment:
+      VISAO_TOKEN: ${VISAO_TOKEN:-}
+      VISAO_SEGMENTADOR_CAMINHO: /modelos/segmentador.onnx
+      VISAO_SEGMENTADOR_CLASSE: ${VISAO_SEGMENTADOR_CLASSE:-10}
+      VISAO_MODELO_PESO_CAMINHO: /modelos/modelo_peso.json
+      VISAO_LOG_LEVEL: ${VISAO_LOG_LEVEL:-INFO}
+    volumes:
+      - ./visao/modelos:/modelos:ro
+    networks:
+      - fazenda-network
+    deploy:
+      resources:
+        limits:
+          memory: 1G
+
   # Backup diario do banco e dos arquivos no volume "backups" (ver docker/backup.sh e README).
   backup:
     image: postgres:16-alpine
@@ -115,6 +163,8 @@ volumes:
   storage-data:
     driver: local
   backups:
+    driver: local
+  redis-data:
     driver: local
   caddy-data:
     driver: local

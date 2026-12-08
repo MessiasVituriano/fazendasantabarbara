@@ -19,9 +19,9 @@ php artisan migrate --force
 # Sem nada a mover, termina na hora.
 php artisan pecuaria:organizar-arquivos
 
-# Os comandos acima rodam como root; o PHP-FPM e o agendador rodam como www-data.
+# Os comandos acima rodam como root; o PHP-FPM, o agendador e a fila rodam como www-data.
 chown -R www-data:www-data storage bootstrap/cache
 
-echo "==> Iniciando Nginx, PHP-FPM e agendador"
+echo "==> Iniciando Nginx, PHP-FPM, agendador e fila de estimativas"
 
 exec /usr/bin/supervisord -c /etc/supervisor/conf.d/supervisord.conf

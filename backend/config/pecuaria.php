@@ -62,4 +62,15 @@ return [
         'dias_sem_pesagem' => (int) env('PECUARIA_ENGORDA_DIAS_SEM_PESAGEM', 45),
         'peso_abate_kg' => (float) env('PECUARIA_PESO_ABATE_KG', 540),             // alvo padrão sem meta de lote
     ],
+
+    // Estimativa de peso por foto lateral: é estimativa, nunca pesagem (não entra no GMD, na engorda nem nos relatórios).
+    // O endereço e o token do serviço de visão ficam em config/services.php (visao), fora daqui: este bloco vai para o front.
+    'estimativa_peso' => [
+        'ativa' => (bool) env('PECUARIA_ESTIMATIVA_PESO_ATIVA', false),
+        'fila_conexao' => env('PECUARIA_ESTIMATIVA_FILA_CONEXAO'),          // vazio: QUEUE_CONNECTION
+        'fila' => env('PECUARIA_ESTIMATIVA_FILA', 'estimativas'),
+        'confianca_alta' => 0.7,                                             // a partir daqui: confiança alta
+        'confianca_media' => 0.4,                                            // abaixo daqui: confiança baixa
+        'tamanho_maximo_kb' => 10240,
+    ],
 ];

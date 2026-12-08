@@ -2,8 +2,10 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Enums\StatusEstimativaPeso;
 use App\Http\Controllers\Controller;
 use App\Models\Animal;
+use App\Models\EstimativaPeso;
 use App\Models\Pesagem;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Collection;
@@ -26,6 +28,7 @@ class TimelineAnimalController extends Controller
             ],
         ])
             ->concat($this->pesagens($animal))
+            ->concat($this->estimativasPeso($animal))
             ->concat($this->producoes($animal))
             ->concat($this->eventos($animal))
             ->concat($this->vacinas($animal))
@@ -48,6 +51,23 @@ class TimelineAnimalController extends Controller
                 'dados' => ['id' => $p->id, 'peso_kg' => (float) $p->peso_kg, 'gmd_kg_dia' => $gmd],
             ];
         });
+    }
+
+    /** Só as concluídas, sempre marcadas como estimativa: não são pesagem de balança. */
+    private function estimativasPeso(Animal $animal): Collection
+    {
+        return $animal->estimativasPeso()->where('status', StatusEstimativaPeso::ESTIMADO)->get()->map(fn (EstimativaPeso $e) => [
+            'tipo' => 'ESTIMATIVA_PESO',
+            'data' => $e->capturada_em->toDateString(),
+            'titulo' => 'Estimativa por foto: ~'.number_format((float) $e->peso_estimado_kg, 0, ',', '.').' kg',
+            'descricao' => 'Não é pesagem de balança · confiança '.mb_strtolower(match ($e->nivelConfianca()) {
+                'ALTA' => 'Alta', 'MEDIA' => 'Média', default => 'Baixa',
+            }),
+            'dados' => [
+                'id' => $e->id, 'peso_estimado_kg' => (float) $e->peso_estimado_kg, 'confianca' => (float) $e->confianca,
+                'nivel_confianca' => $e->nivelConfianca(), 'estimado' => true, 'origem' => $e->origem->value,
+            ],
+        ]);
     }
 
     /** Produção agrupada por dia (manhã + tarde). */

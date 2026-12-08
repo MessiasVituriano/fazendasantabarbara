@@ -1,0 +1,6 @@
+__pycache__/
+.pytest_cache/
+.venv/
+# Modelos são artefatos (gerados por scripts/): ficam no volume do servidor, fora do git.
+modelos/*
+!modelos/.gitkeep
