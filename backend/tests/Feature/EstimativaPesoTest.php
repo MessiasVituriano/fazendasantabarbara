@@ -163,6 +163,7 @@ class EstimativaPesoTest extends TestCase
             ->assertJsonPath('data.confianca', 0.55)
             ->assertJsonPath('data.nivel_confianca', 'MEDIA')
             ->assertJsonPath('data.versao_modelo', 'lateral-linear-2026.12')
+            ->assertJsonPath('data.ficticia', false)
             ->assertJsonPath('data.avisos', [
                 ['codigo' => 'ANGULO_OBLIQUO', 'mensagem' => 'Animal fora do ângulo lateral (de frente ou de traseira)'],
                 ['codigo' => 'CODIGO_NOVO', 'mensagem' => 'Limitação da foto: CODIGO_NOVO'],
@@ -262,6 +263,19 @@ class EstimativaPesoTest extends TestCase
         $estimativaNaLinhaDoTempo = collect($this->getJson("/api/animais/{$boi->id}/timeline")->json('data'))->firstWhere('tipo', 'ESTIMATIVA_PESO');
         $this->assertTrue($estimativaNaLinhaDoTempo['dados']['estimado']);
         $this->assertSame('Estimativa por foto: ~999 kg', $estimativaNaLinhaDoTempo['titulo']);
+    }
+
+    public function test_estimativa_do_modo_ficticio_aparece_marcada_como_ficticia(): void
+    {
+        $boi = Animal::factory()->create();
+        $estimativa = EstimativaPeso::factory()->for($boi)->estimada(pesoKg: 455)->create(['versao_modelo' => 'TESTE-ficticio']);
+
+        $this->getJson("/api/animais/{$boi->id}/estimativas-peso/{$estimativa->id}")
+            ->assertOk()
+            ->assertJsonPath('data.ficticia', true);
+        $naLinhaDoTempo = collect($this->getJson("/api/animais/{$boi->id}/timeline")->json('data'))->firstWhere('tipo', 'ESTIMATIVA_PESO');
+        $this->assertTrue($naLinhaDoTempo['dados']['ficticia']);
+        $this->assertSame('Peso fictício (modo de teste): não representa o animal', $naLinhaDoTempo['descricao']);
     }
 
     public function test_estimativa_de_outro_animal_ou_de_outra_fazenda_retorna_404(): void

@@ -73,6 +73,15 @@ class EstimativaPeso extends Model
         return FotoAnimal::disco()->url($this->caminho_miniatura);
     }
 
+    /**
+     * Peso inventado pelo modo fictício do serviço de visão (VISAO_MODO=ficticio), cuja versão começa com "TESTE".
+     * Não tem relação com o peso real: a tela troca o selo de confiança por "Peso fictício · modo de teste".
+     */
+    public function ficticia(): bool
+    {
+        return str_starts_with(mb_strtoupper((string) $this->versao_modelo), 'TESTE');
+    }
+
     /** ALTA, MEDIA ou BAIXA, pelos limites de config/pecuaria.php; null enquanto não há estimativa. */
     public function nivelConfianca(): ?string
     {

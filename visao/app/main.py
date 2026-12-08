@@ -11,6 +11,7 @@ from fastapi.responses import JSONResponse
 
 from .config import Configuracao
 from .contrato import ErroEstimativa, RespostaErro, RespostaEstimativa
+from .ficticio import criar_estimador_ficticio
 from .modelo import carregar_modelo
 from .pipeline import Estimador
 from .referencia import DetectorPlaca
@@ -23,7 +24,14 @@ def carregar_estimador(config: Configuracao) -> tuple[Estimador | None, str | No
     """Carrega segmentador, placa e modelo de peso. Sem segmentador o serviço sobe, responde 503 e /saude diz o que falta.
 
     Sem modelo_peso.json calibrado, usa a fórmula da literatura (Schaeffer), que precisa da placa de referência.
+    No modo fictício (VISAO_MODO=ficticio) não carrega nada: devolve o estimador de pesos inventados.
     """
+    if config.modo == "ficticio":
+        log.warning("modo_ficticio_ativo: os pesos devolvidos são INVENTADOS e não servem para pesar animal")
+        return criar_estimador_ficticio(), None
+    if config.modo != "real":
+        log.error("modo_desconhecido modo=%s", config.modo)
+        return None, f"VISAO_MODO desconhecido: {config.modo!r} (use real ou ficticio)."
     try:
         segmentador = SegmentadorOnnx(config.segmentador_caminho, config.segmentador_classe, config.segmentador_tamanho)
         modelo = carregar_modelo(config.modelo_peso_caminho)

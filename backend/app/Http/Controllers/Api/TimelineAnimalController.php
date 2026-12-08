@@ -60,12 +60,15 @@ class TimelineAnimalController extends Controller
             'tipo' => 'ESTIMATIVA_PESO',
             'data' => $e->capturada_em->toDateString(),
             'titulo' => 'Estimativa por foto: ~'.number_format((float) $e->peso_estimado_kg, 0, ',', '.').' kg',
-            'descricao' => 'Não é pesagem de balança · confiança '.mb_strtolower(match ($e->nivelConfianca()) {
-                'ALTA' => 'Alta', 'MEDIA' => 'Média', default => 'Baixa',
-            }),
+            'descricao' => $e->ficticia()
+                ? 'Peso fictício (modo de teste): não representa o animal'
+                : 'Não é pesagem de balança · confiança '.mb_strtolower(match ($e->nivelConfianca()) {
+                    'ALTA' => 'Alta', 'MEDIA' => 'Média', default => 'Baixa',
+                }),
             'dados' => [
                 'id' => $e->id, 'peso_estimado_kg' => (float) $e->peso_estimado_kg, 'confianca' => (float) $e->confianca,
-                'nivel_confianca' => $e->nivelConfianca(), 'estimado' => true, 'origem' => $e->origem->value,
+                'nivel_confianca' => $e->nivelConfianca(), 'estimado' => true, 'ficticia' => $e->ficticia(),
+                'origem' => $e->origem->value,
             ],
         ]);
     }

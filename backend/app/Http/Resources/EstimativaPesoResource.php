@@ -31,6 +31,7 @@ class EstimativaPesoResource extends JsonResource
             'confianca' => $this->confianca === null ? null : (float) $this->confianca,
             'nivel_confianca' => $this->nivelConfianca(),
             'versao_modelo' => $this->versao_modelo,
+            'ficticia' => $this->ficticia(),
             'avisos' => array_map(AvisoEstimativaPeso::descrever(...), $this->avisos ?? []),
             'motivo_falha' => $this->motivo_falha,
             'processada_em' => $this->processada_em?->toIso8601String(),
