@@ -20,6 +20,7 @@ FROM php:8.4-fpm
 
 # GD precisa de JPEG e WebP: as fotos dos animais sao convertidas para WebP.
 # zip: exportacao dos dados do cliente (LGPD).
+# redis (pecl): fila das estimativas de peso por foto.
 RUN apt-get update && apt-get install -y \
     curl \
     libjpeg62-turbo-dev \
@@ -35,6 +36,8 @@ RUN apt-get update && apt-get install -y \
     zip \
     && docker-php-ext-configure gd --with-jpeg --with-webp \
     && docker-php-ext-install bcmath exif gd mbstring opcache pcntl pdo_pgsql pgsql zip \
+    && pecl install redis \
+    && docker-php-ext-enable redis \
     && apt-get clean \
     && rm -rf /var/lib/apt/lists/*
 

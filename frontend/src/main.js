@@ -7,12 +7,14 @@ import { useSistema } from './composables/useSistema'
 import { aquecerCache } from './offline/aquecer'
 import { online } from './offline/conexao'
 import { iniciarSincronizacao } from './offline/fila'
+import { iniciarFilaFotos } from './offline/filaFotos'
 import './style.css'
 
 createApp(App).use(router).mount('#app')
 
 // Registro offline: fila de envio + dados de manejo guardados no aparelho.
 iniciarSincronizacao()
+iniciarFilaFotos()
 watch(online, (agora) => agora && aquecerCache())
 watch(() => [useSessao().usuario.value?.id, useSessao().fazendaId.value], ([id]) => id && aquecerCache({ forcar: true }), { immediate: true })
 

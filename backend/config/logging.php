@@ -73,6 +73,15 @@ return [
             'replace_placeholders' => true,
         ],
 
+        // Estimativas de peso por foto: ids, versão do modelo, latência e status (sem imagem nem dados pessoais).
+        'estimativas_peso' => [
+            'driver' => 'daily',
+            'path' => storage_path('logs/estimativas-peso.log'),
+            'level' => env('LOG_ESTIMATIVAS_LEVEL', 'info'),
+            'max_files' => 30,
+            'replace_placeholders' => true,
+        ],
+
         'monthly' => [
             'driver' => 'monthly',
             'path' => storage_path('logs/laravel.log'),

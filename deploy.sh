@@ -14,7 +14,9 @@ COMPOSE_FILE="docker-compose.prod.yml"
 if [ ! -f .env ]; then
     APP_KEY="base64:$(openssl rand -base64 32)"
     DB_PASSWORD="$(openssl rand -hex 32)"
-    sed -e "s|^APP_KEY=.*|APP_KEY=$APP_KEY|" -e "s|^DB_PASSWORD=.*|DB_PASSWORD=$DB_PASSWORD|" .env.production.example > .env
+    VISAO_TOKEN="$(openssl rand -hex 32)"
+    sed -e "s|^APP_KEY=.*|APP_KEY=$APP_KEY|" -e "s|^DB_PASSWORD=.*|DB_PASSWORD=$DB_PASSWORD|" \
+        -e "s|^VISAO_TOKEN=.*|VISAO_TOKEN=$VISAO_TOKEN|" .env.production.example > .env
     chmod 600 .env
     echo "==> Arquivo .env criado com APP_KEY e DB_PASSWORD gerados."
     echo "==> Ajuste APP_URL no .env (nano .env) e rode ./deploy.sh de novo."
@@ -34,6 +36,13 @@ docker compose -f "$COMPOSE_FILE" build app
 
 echo "==> Subindo containers e aguardando a aplicacao responder..."
 docker compose -f "$COMPOSE_FILE" up -d --force-recreate --wait --wait-timeout 180 app
+
+# Estimativa de peso por foto: o servico de visao so sobe quando ativada no .env.
+if grep -q "^PECUARIA_ESTIMATIVA_PESO_ATIVA=true" .env; then
+    echo "==> Subindo o servico de visao (estimativa de peso por foto)..."
+    docker compose -f "$COMPOSE_FILE" --profile estimativa-peso build visao
+    docker compose -f "$COMPOSE_FILE" --profile estimativa-peso up -d visao
+fi
 
 echo "==> Subindo o backup diario..."
 docker compose -f "$COMPOSE_FILE" up -d backup

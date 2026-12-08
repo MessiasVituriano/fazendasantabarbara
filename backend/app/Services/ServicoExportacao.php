@@ -9,6 +9,7 @@ use App\Models\CategoriaFinanceira;
 use App\Models\CategoriaSanitaria;
 use App\Models\Cliente;
 use App\Models\ContaFinanceira;
+use App\Models\EstimativaPeso;
 use App\Models\EventoReprodutivo;
 use App\Models\Fazenda;
 use App\Models\FotoAnimal;
@@ -43,7 +44,7 @@ class ServicoExportacao
         HistoricoAlteracao::class, AnexoLancamento::class, Lancamento::class, MovimentoCapital::class,
         MovimentoEstoque::class, ItemEstoque::class, MetaEngorda::class, AnimalLote::class,
         VacinaSanidade::class, ProdutoSanitario::class, CategoriaSanitaria::class,
-        ProducaoLeite::class, Pesagem::class, EventoReprodutivo::class, FotoAnimal::class, HistoricoPastoreio::class,
+        ProducaoLeite::class, Pesagem::class, EstimativaPeso::class, EventoReprodutivo::class, FotoAnimal::class, HistoricoPastoreio::class,
         Piquete::class, Animal::class, Lote::class, Pessoa::class, ContaFinanceira::class, CategoriaFinanceira::class,
     ];
 
@@ -108,7 +109,7 @@ class ServicoExportacao
         return "Exportação dos dados de {$cliente->nome}, gerada em ".now()->format('d/m/Y H:i').".\n\n"
             ."cliente.json, fazendas.json: cadastro do cliente e das fazendas.\n"
             ."usuarios.json: quem tem acesso e com qual perfil (sem senhas).\n"
-            ."fazenda-{id}/: um arquivo JSON por tabela (rebanho, pesagens, ordenha, sanidade, lotes, financeiro, estoque,\n"
+            ."fazenda-{id}/: um arquivo JSON por tabela (rebanho, pesagens de balança, estimativas de peso por foto, ordenha, sanidade, lotes, financeiro, estoque,\n"
             ."histórico de alterações...) e, em arquivos/, as fotos dos animais e os anexos dos lançamentos.\n";
     }
 }
