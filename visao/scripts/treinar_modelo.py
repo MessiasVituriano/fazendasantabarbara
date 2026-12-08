@@ -7,9 +7,9 @@ Treino offline e revisado: rode, confira as métricas e só então copie o JSON 
 amostras.csv (cabeçalho obrigatório): foto,peso_kg,idade_meses,sexo
     foto: caminho da imagem; peso_kg: balança no mesmo dia; sexo: M ou F
 
-Fotos com enquadramento ruim (cortado, de frente, com oclusão, vários animais) ficam fora do treino.
-As fotos devem seguir a mesma situação de captura em que o modelo será usado (mesma distância aproximada):
-as medidas são relativas ao tamanho da foto, sem escala em centímetros.
+Fotos com enquadramento ruim (cortado, de frente, com oclusão, vários animais) ou sem a placa de referência
+ficam fora do treino. Com a placa, as medidas vão em centímetros e o modelo vale para qualquer distância; use a
+mesma configuração da placa do servidor (VISAO_PLACA_LADO_CM, VISAO_PLACA_PROFUNDIDADE_CM, VISAO_CAMERA_FOV_GRAUS).
 """
 
 import argparse
@@ -27,9 +27,10 @@ from app.contrato import Aviso, ErroEstimativa
 from app.medidas import extrair_medidas
 from app.modelo import ATRIBUTOS, atributos_disponiveis
 from app.preprocessamento import carregar_imagem
+from app.referencia import DetectorPlaca
 from app.segmentacao import SegmentadorOnnx
 
-ATRIBUTOS_PADRAO = ["log_area_relativa", "log_comprimento_relativo", "log_altura_relativa", "idade_meses", "macho"]
+ATRIBUTOS_PADRAO = ["log_comprimento_tronco_cm", "log_profundidade_cm", "idade_meses", "macho"]
 AVISOS_QUE_EXCLUEM = {Aviso.ANIMAL_CORTADO, Aviso.ANGULO_OBLIQUO, Aviso.OCLUSAO_PARCIAL, Aviso.VARIOS_ANIMAIS}
 MINIMO_AMOSTRAS = 30
 DOBRAS = 5
@@ -71,12 +72,14 @@ def main() -> int:
 
     config = Configuracao.do_ambiente()
     segmentador = SegmentadorOnnx(config.segmentador_caminho, config.segmentador_classe, config.segmentador_tamanho)
+    detector = DetectorPlaca(config.placa_lado_cm, config.placa_profundidade_cm, config.camera_fov_graus, config.placa_id)
 
     linhas, pesos, descartadas = [], [], 0
     with open(args.amostras, encoding="utf-8") as arquivo:
         for amostra in csv.DictReader(arquivo):
             try:
                 imagem = carregar_imagem(Path(amostra["foto"]).read_bytes())
+                escala = detector.medir(imagem)
                 medidas = extrair_medidas(segmentador.segmentar(imagem))
             except (ErroEstimativa, OSError) as erro:
                 print(f"descartada {amostra['foto']}: {erro}", file=sys.stderr)
@@ -86,7 +89,8 @@ def main() -> int:
                 print(f"descartada {amostra['foto']}: {', '.join(medidas.avisos)}", file=sys.stderr)
                 descartadas += 1
                 continue
-            valores = atributos_disponiveis(medidas, {"idade_meses": float(amostra["idade_meses"]), "sexo": amostra["sexo"]})
+            valores = atributos_disponiveis(medidas, {"idade_meses": float(amostra["idade_meses"]), "sexo": amostra["sexo"]},
+                                            escala.cm_por_px * max(imagem.size))
             linhas.append([valores[nome] for nome in nomes])
             pesos.append(float(amostra["peso_kg"]))
 

@@ -17,6 +17,8 @@ enum AvisoEstimativaPeso: string
     case OCLUSAO_PARCIAL = 'OCLUSAO_PARCIAL';
     case VARIOS_ANIMAIS = 'VARIOS_ANIMAIS';
     case FORA_DA_FAIXA_DO_MODELO = 'FORA_DA_FAIXA_DO_MODELO';
+    case PLACA_PEQUENA = 'PLACA_PEQUENA';
+    case PLACA_INCLINADA = 'PLACA_INCLINADA';
 
     public function label(): string
     {
@@ -31,6 +33,8 @@ enum AvisoEstimativaPeso: string
             self::OCLUSAO_PARCIAL => 'Algo cobre parte do animal (cerca, pessoa, outro animal)',
             self::VARIOS_ANIMAIS => 'Mais de um animal na foto',
             self::FORA_DA_FAIXA_DO_MODELO => 'Peso fora da faixa em que o modelo foi validado',
+            self::PLACA_PEQUENA => 'Placa de referência pequena na foto: chegue um pouco mais perto',
+            self::PLACA_INCLINADA => 'Placa de referência vista de lado: fotografe de frente para a cerca',
         };
     }
 

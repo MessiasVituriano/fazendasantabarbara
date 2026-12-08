@@ -8,7 +8,7 @@ from PIL import Image, ImageOps, UnidentifiedImageError
 
 from .contrato import Aviso, ErroEstimativa
 
-LADO_MAXIMO = 1024        # px: suficiente para a silhueta e rápido em CPU
+LADO_MAXIMO = 1600        # px: o mesmo do envio; a placa de referência é medida nessa resolução
 LADO_MINIMO = 320         # px: abaixo disso não há silhueta confiável
 LADO_RECOMENDADO = 640    # px: abaixo disso, aviso de resolução baixa
 NITIDEZ_MINIMA = 60.0     # variância do laplaciano (tons de cinza 0-255) numa versão de 512 px

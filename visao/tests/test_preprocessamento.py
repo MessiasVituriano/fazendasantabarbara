@@ -10,7 +10,7 @@ from tests.conftest import foto_lateral
 
 def test_foto_boa_nao_gera_avisos_e_e_reduzida():
     imagem = carregar_imagem(foto_lateral(2400, 1800))
-    assert max(imagem.size) == 1024
+    assert max(imagem.size) == 1600
     assert avaliar_qualidade(imagem).avisos == []
 
 

@@ -13,6 +13,10 @@ class Configuracao:
     modelo_peso_caminho: str
     tamanho_maximo_bytes: int
     log_level: str
+    placa_lado_cm: float = 20.0
+    placa_profundidade_cm: float = 35.0
+    camera_fov_graus: float = 68.0
+    placa_id: int | None = None
 
     @classmethod
     def do_ambiente(cls) -> "Configuracao":
@@ -24,4 +28,8 @@ class Configuracao:
             modelo_peso_caminho=os.getenv("VISAO_MODELO_PESO_CAMINHO", "/modelos/modelo_peso.json"),
             tamanho_maximo_bytes=int(float(os.getenv("VISAO_TAMANHO_MAXIMO_MB", "12")) * 1024 * 1024),
             log_level=os.getenv("VISAO_LOG_LEVEL", "INFO"),
+            placa_lado_cm=float(os.getenv("VISAO_PLACA_LADO_CM", "20")),
+            placa_profundidade_cm=float(os.getenv("VISAO_PLACA_PROFUNDIDADE_CM", "35")),
+            camera_fov_graus=float(os.getenv("VISAO_CAMERA_FOV_GRAUS", "68")),
+            placa_id=int(os.environ["VISAO_PLACA_ID"]) if os.getenv("VISAO_PLACA_ID") else None,
         )

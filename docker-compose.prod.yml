@@ -106,7 +106,8 @@ services:
 
   # Servico de visao (pasta visao/): estimativa de peso por foto lateral. So sobe com o perfil
   # "estimativa-peso" (o deploy.sh liga quando PECUARIA_ESTIMATIVA_PESO_ATIVA=true no .env).
-  # Os modelos ficam em visao/modelos no servidor (fora do git): segmentador.onnx e modelo_peso.json.
+  # Modelos em visao/modelos no servidor (fora do git): segmentador.onnx (obrigatório) e modelo_peso.json
+  # (opcional: sem ele, usa a fórmula da literatura, que exige a placa de referência na cerca).
   visao:
     profiles: ["estimativa-peso"]
     build:
@@ -119,6 +120,10 @@ services:
       VISAO_SEGMENTADOR_CAMINHO: /modelos/segmentador.onnx
       VISAO_SEGMENTADOR_CLASSE: ${VISAO_SEGMENTADOR_CLASSE:-10}
       VISAO_MODELO_PESO_CAMINHO: /modelos/modelo_peso.json
+      VISAO_PLACA_LADO_CM: ${VISAO_PLACA_LADO_CM:-20}
+      VISAO_PLACA_PROFUNDIDADE_CM: ${VISAO_PLACA_PROFUNDIDADE_CM:-35}
+      VISAO_CAMERA_FOV_GRAUS: ${VISAO_CAMERA_FOV_GRAUS:-68}
+      VISAO_PLACA_ID: ${VISAO_PLACA_ID:-}
       VISAO_LOG_LEVEL: ${VISAO_LOG_LEVEL:-INFO}
     volumes:
       - ./visao/modelos:/modelos:ro

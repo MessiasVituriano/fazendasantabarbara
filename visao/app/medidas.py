@@ -1,7 +1,7 @@
 """Medidas da silhueta lateral a partir da máscara, e avisos de enquadramento.
 
-As medidas são relativas ao maior lado da foto (sem escala em centímetros): o modelo de peso só vale para fotos
-tiradas na mesma situação em que foi calibrado (distância e altura da câmera parecidas, ex.: no tronco ou corredor).
+As medidas são relativas ao maior lado da foto. Viram centímetros com a escala da placa de referência
+(referencia.py); sem placa, só valem para fotos tiradas na mesma distância em que o modelo foi calibrado.
 """
 
 from collections import deque
@@ -18,6 +18,7 @@ AREA_MINIMA_RECOMENDADA = 0.05   # fração da imagem: abaixo disso o animal est
 RAZAO_MINIMA_LATERAL = 1.15      # comprimento / altura: de frente ou de traseira a silhueta fica "quadrada"
 SOLIDEZ_MINIMA = 0.40            # área / caixa: silhueta recortada por cerca, pessoa, outro animal
 SEGUNDO_COMPONENTE_MAXIMO = 0.35 # outro componente com 35% da área do principal: mais de um animal
+LINHA_DO_TRONCO = 0.5            # linha da silhueta com ao menos metade da maior largura: tronco (não pernas)
 
 
 @dataclass
@@ -28,6 +29,8 @@ class Medidas:
     razao_aspecto: float         # comprimento / altura
     solidez: float               # área / área da caixa envolvente
     fracao_da_imagem: float      # pixels do animal / pixels da imagem
+    comprimento_tronco_relativo: float  # largura mediana das linhas do tronco / maior lado (sem pernas; cabeça em parte)
+    profundidade_relativa: float        # altura da faixa do tronco (dorso à barriga) / maior lado
     avisos: list[str] = field(default_factory=list)
 
 
@@ -78,6 +81,11 @@ def extrair_medidas(mascara: np.ndarray) -> Medidas:
     area = int(principal.sum())
     lado = max(altura_img, largura_img)
 
+    # Tronco: linhas largas da silhueta. Nas pernas a linha tem poucos pixels (contagem, não extensão:
+    # o vão entre as pernas dianteiras e traseiras não conta).
+    largura_por_linha = principal.sum(axis=1)
+    linhas_tronco = np.nonzero(largura_por_linha >= LINHA_DO_TRONCO * largura_por_linha.max())[0]
+
     medidas = Medidas(
         area_relativa=area / lado**2,
         comprimento_relativo=largura_sil / lado,
@@ -85,6 +93,8 @@ def extrair_medidas(mascara: np.ndarray) -> Medidas:
         razao_aspecto=largura_sil / altura_sil,
         solidez=area / (largura_sil * altura_sil),
         fracao_da_imagem=area / total,
+        comprimento_tronco_relativo=float(np.median(largura_por_linha[linhas_tronco])) / lado,
+        profundidade_relativa=(linhas_tronco.max() - linhas_tronco.min() + 1) / lado,
     )
 
     if esquerda == 0 or direita == largura_img - 1 or topo == 0:
