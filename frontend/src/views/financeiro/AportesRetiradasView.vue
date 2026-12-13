@@ -64,6 +64,11 @@ async function carregar() {
 }
 watch(filtros, carregar, { immediate: true, deep: true })
 
+// Cancelados ficam fora da lista por padrão: só aparece o que conta no saldo.
+const mostrarCancelados = ref(false)
+const qtdCancelados = computed(() => movimentos.value.filter((m) => m.cancelado).length)
+const movimentosVisiveis = computed(() => (mostrarCancelados.value ? movimentos.value : movimentos.value.filter((m) => !m.cancelado)))
+
 const corValor = (v) => (v < 0 ? 'text-red-700 dark:text-red-400' : '')
 
 // ---------------- Registrar ----------------
@@ -154,6 +159,9 @@ async function confirmarCancelamento() {
       <Input v-model="filtros.inicio" type="date" class="h-8 w-38" aria-label="Data inicial" />
       <span class="text-sm text-muted-foreground">a</span>
       <Input v-model="filtros.fim" type="date" :min="filtros.inicio" class="h-8 w-38" aria-label="Data final" />
+      <label class="flex items-center gap-2 text-sm text-muted-foreground">
+        <input v-model="mostrarCancelados" type="checkbox" class="size-4 accent-primary" /> Mostrar cancelados<template v-if="qtdCancelados"> ({{ qtdCancelados }})</template>
+      </label>
     </template>
   </CabecalhoPagina>
 
@@ -209,7 +217,7 @@ async function confirmarCancelamento() {
           </TableRow>
         </TableHeader>
         <TableBody>
-          <TableRow v-for="m in movimentos" :key="m.id" :class="{ 'opacity-60': m.cancelado }">
+          <TableRow v-for="m in movimentosVisiveis" :key="m.id" :class="{ 'opacity-60': m.cancelado }">
             <TableCell class="whitespace-nowrap text-sm">{{ dataBr(m.data_movimento) }}</TableCell>
             <TableCell>
               <p class="font-medium">{{ m.investidor }}</p>
@@ -228,7 +236,11 @@ async function confirmarCancelamento() {
               <Button v-if="!m.cancelado" variant="ghost" size="icon" :aria-label="`Cancelar ${m.tipo_label.toLowerCase()} de ${m.investidor}`" @click="abrirCancelamento(m)"><Ban /></Button>
             </TableCell>
           </TableRow>
-          <TableRow v-if="!movimentos.length"><TableCell colspan="6" class="text-muted-foreground">Nenhum aporte ou retirada encontrado.</TableCell></TableRow>
+          <TableRow v-if="!movimentosVisiveis.length">
+            <TableCell colspan="6" class="text-muted-foreground">
+              Nenhum aporte ou retirada encontrado.<template v-if="qtdCancelados"> Há {{ qtdCancelados }} cancelado(s) oculto(s): marque "Mostrar cancelados" para vê-los.</template>
+            </TableCell>
+          </TableRow>
         </TableBody>
       </Table>
     </div>
@@ -312,7 +324,7 @@ async function confirmarCancelamento() {
         <DialogTitle>Cancelar {{ cancelando?.tipo_label.toLowerCase() }}</DialogTitle>
         <DialogDescription>
           {{ moeda(cancelando?.valor) }} de {{ cancelando?.investidor }} em {{ dataBr(cancelando?.data_movimento) }}.
-          O valor sai do saldo da conta, e o registro continua na lista como cancelado.
+          O valor sai do saldo da conta, e o registro continua guardado como cancelado (use "Mostrar cancelados" para vê-lo).
         </DialogDescription>
       </DialogHeader>
       <AlertaErros :mensagens="envioCancelamento.mensagens.value" />

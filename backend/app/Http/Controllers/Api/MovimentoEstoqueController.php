@@ -30,6 +30,7 @@ class MovimentoEstoqueController extends Controller
             'inicio' => ['nullable', 'date_format:Y-m-d'],
             'fim' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:inicio'],
             'por_pagina' => ['nullable', 'integer', 'min:1', 'max:500'],
+            'cancelados' => ['nullable', 'boolean'],
         ]);
 
         $movimentos = MovimentoEstoque::with(self::RELACOES)
@@ -38,6 +39,7 @@ class MovimentoEstoqueController extends Controller
             ->when($filtros['tipo'] ?? null, fn ($q, $v) => $q->where('tipo', $v))
             ->when($filtros['inicio'] ?? null, fn ($q, $v) => $q->where('data_movimento', '>=', $v))
             ->when($filtros['fim'] ?? null, fn ($q, $v) => $q->where('data_movimento', '<=', $v))
+            ->when(! ($filtros['cancelados'] ?? true), fn ($q) => $q->validos())
             ->orderByDesc('data_movimento')->orderByDesc('id')
             ->paginate($filtros['por_pagina'] ?? 50);
 
