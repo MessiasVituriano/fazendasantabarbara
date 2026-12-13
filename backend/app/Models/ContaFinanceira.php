@@ -7,6 +7,7 @@ use App\Enums\SituacaoLancamento;
 use App\Enums\TipoContaFinanceira;
 use App\Models\Concerns\Auditavel;
 use App\Models\Concerns\PertenceAFazenda;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -41,8 +42,15 @@ class ContaFinanceira extends Model
         return $this->hasMany(MovimentoCapital::class);
     }
 
+    /** Transferências que entram ou saem desta conta. */
+    public function transferencias(): Builder
+    {
+        return TransferenciaConta::query()->daConta($this->id);
+    }
+
     /**
-     * Saldo de cada conta até a data (inclusive): saldo inicial + recebido − pago + aportes − retiradas.
+     * Saldo de cada conta até a data (inclusive): saldo inicial + recebido − pago + aportes − retiradas
+     * + transferências recebidas − transferências enviadas.
      * Só entra o que foi efetivamente pago (situação PAGO); previsões nunca alteram saldo.
      *
      * @return array<int, float> [conta_id => saldo]
@@ -63,10 +71,17 @@ class ContaFinanceira extends Model
             ->selectRaw("conta_financeira_id, SUM(CASE WHEN tipo = 'APORTE' THEN valor ELSE -valor END) AS liquido")
             ->pluck('liquido', 'conta_financeira_id');
 
+        $transferencias = TransferenciaConta::query()
+            ->whereNull('cancelado_em')
+            ->when($ate, fn ($q) => $q->where('data_transferencia', '<=', $ate));
+        $recebido = (clone $transferencias)->groupBy('conta_destino_id')->selectRaw('conta_destino_id, SUM(valor) AS total')->pluck('total', 'conta_destino_id');
+        $enviado = $transferencias->groupBy('conta_origem_id')->selectRaw('conta_origem_id, SUM(valor) AS total')->pluck('total', 'conta_origem_id');
+
         return self::query()
             ->when($ate, fn ($q) => $q->where('data_saldo_inicial', '<=', $ate))
             ->get(['id', 'saldo_inicial'])
-            ->mapWithKeys(fn ($c) => [$c->id => round((float) $c->saldo_inicial + (float) ($movimento[$c->id] ?? 0) + (float) ($capital[$c->id] ?? 0), 2)])
+            ->mapWithKeys(fn ($c) => [$c->id => round((float) $c->saldo_inicial + (float) ($movimento[$c->id] ?? 0) + (float) ($capital[$c->id] ?? 0)
+                + (float) ($recebido[$c->id] ?? 0) - (float) ($enviado[$c->id] ?? 0), 2)])
             ->all();
     }
 }

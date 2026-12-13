@@ -171,7 +171,8 @@ const SEL = 'px-3 data-[state=on]:bg-primary data-[state=on]:text-primary-foregr
     <template v-if="aba === 'contas'">
       <p class="text-sm text-muted-foreground">
         Onde o dinheiro da fazenda fica: caixa (dinheiro vivo) e contas bancárias. O saldo atual é calculado
-        a partir do saldo inicial, de tudo que foi efetivamente pago ou recebido e dos aportes e retiradas de investidores.
+        a partir do saldo inicial, de tudo que foi efetivamente pago ou recebido, dos aportes e retiradas de investidores
+        e das <RouterLink to="/financeiro/transferencias" class="underline underline-offset-2 hover:text-foreground">transferências entre contas</RouterLink>.
       </p>
       <div class="rounded-xl border bg-card p-4">
         <p class="text-xs text-muted-foreground">Saldo total disponível</p>

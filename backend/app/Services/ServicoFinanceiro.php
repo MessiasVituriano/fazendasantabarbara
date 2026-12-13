@@ -11,6 +11,7 @@ use App\Models\ContaFinanceira;
 use App\Models\Lancamento;
 use App\Models\MovimentoCapital;
 use App\Models\Pessoa;
+use App\Models\TransferenciaConta;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
@@ -220,6 +221,28 @@ class ServicoFinanceiro
         return $movimento;
     }
 
+    /** Transfere entre duas contas da fazenda: sai da origem e entra na destino, sem mudar o saldo total. */
+    public function registrarTransferencia(array $dados): TransferenciaConta
+    {
+        $this->validarPagamento($dados['conta_origem_id'], $dados['data_transferencia'], '/data_transferencia', '/conta_origem_id');
+        $this->validarPagamento($dados['conta_destino_id'], $dados['data_transferencia'], '/data_transferencia', '/conta_destino_id');
+
+        return TransferenciaConta::create([...$dados, 'criado_por' => Auth::id(), 'atualizado_por' => Auth::id()]);
+    }
+
+    /** Cancela a transferência: o valor volta para a conta de origem, e o registro continua consultável. */
+    public function cancelarTransferencia(TransferenciaConta $transferencia, string $motivo): TransferenciaConta
+    {
+        if ($transferencia->cancelado_em) {
+            throw new RegraNegocioException('Esta transferência já está cancelada.', 'TRANSFERENCIA_CANCELADA', 409);
+        }
+
+        $transferencia->acaoAuditoria = 'CANCELAMENTO';
+        $transferencia->update(['cancelado_em' => now(), 'motivo_cancelamento' => $motivo, 'atualizado_por' => Auth::id()]);
+
+        return $transferencia;
+    }
+
     private function categoriaValida(int $id, string $tipo, bool $aceitaInativa = false): CategoriaFinanceira
     {
         $categoria = CategoriaFinanceira::findOrFail($id);
@@ -245,14 +268,14 @@ class ServicoFinanceiro
         return $dados['grupo_custo'] ?? $categoria->grupo_custo?->value;
     }
 
-    private function validarPagamento(?int $contaId, string $data, string $campoData = '/data_pagamento'): void
+    private function validarPagamento(?int $contaId, string $data, string $campoData = '/data_pagamento', string $campoConta = '/conta_financeira_id'): void
     {
         $conta = $contaId ? ContaFinanceira::find($contaId) : null;
         if (! $conta) {
-            throw new RegraNegocioException('Informe a conta (caixa ou banco) do pagamento.', 'CONTA_OBRIGATORIA', 422, '/conta_financeira_id');
+            throw new RegraNegocioException('Informe a conta (caixa ou banco) do pagamento.', 'CONTA_OBRIGATORIA', 422, $campoConta);
         }
         if (! $conta->ativa) {
-            throw new RegraNegocioException("A conta \"{$conta->nome}\" está desativada.", 'CONTA_INATIVA', 422, '/conta_financeira_id');
+            throw new RegraNegocioException("A conta \"{$conta->nome}\" está desativada.", 'CONTA_INATIVA', 422, $campoConta);
         }
         if (Carbon::parse($data)->lt($conta->data_saldo_inicial)) {
             throw new RegraNegocioException(

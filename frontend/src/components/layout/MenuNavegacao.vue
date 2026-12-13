@@ -1,6 +1,6 @@
 <script setup>
 import { computed } from 'vue'
-import { ArrowLeftRight, Beef, Boxes, CalendarClock, Fence, HandCoins, LayoutDashboard, Milk, Scale, Settings2, Syringe, Tags, UserCog, Wallet, Warehouse, Waves, Zap } from '@lucide/vue'
+import { ArrowLeftRight, Beef, Boxes, CalendarClock, Fence, HandCoins, Landmark, LayoutDashboard, Milk, Scale, Settings2, Syringe, Tags, UserCog, Wallet, Warehouse, Waves, Zap } from '@lucide/vue'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { useRoute } from 'vue-router'
 import { useSessao } from '@/composables/useSessao'
@@ -15,6 +15,7 @@ const TODOS = [
   { rotulo: 'A pagar e receber', icone: CalendarClock, para: '/financeiro/contas-a-pagar-e-receber', gestor: true },
   { rotulo: 'Fluxo de caixa', icone: Waves, para: '/financeiro/fluxo-de-caixa', gestor: true },
   { rotulo: 'Aportes e retiradas', icone: HandCoins, para: '/financeiro/aportes-e-retiradas', gestor: true },
+  { rotulo: 'Transferências', icone: Landmark, para: '/financeiro/transferencias', gestor: true },
   { rotulo: 'Contas e categorias', icone: Settings2, para: '/financeiro/cadastros', gestor: true },
   { secao: 'Operação', rotulo: 'Abate', icone: Beef, para: '/abate', gestor: true },
   { rotulo: 'Painel de leite', icone: LayoutDashboard, para: '/painel', gestor: true },

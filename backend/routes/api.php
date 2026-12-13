@@ -30,6 +30,7 @@ use App\Http\Controllers\Api\ProdutoSanitarioController;
 use App\Http\Controllers\Api\SenhaController;
 use App\Http\Controllers\Api\SistemaController;
 use App\Http\Controllers\Api\TimelineAnimalController;
+use App\Http\Controllers\Api\TransferenciaContaController;
 use App\Http\Controllers\Api\UsuarioController;
 use App\Http\Controllers\Api\VacinaController;
 use Illuminate\Support\Facades\Route;
@@ -179,6 +180,10 @@ Route::middleware(['auth:sanctum', 'fazenda'])->group(function () {
             Route::apiResource('aportes-retiradas', MovimentoCapitalController::class)->only(['index', 'store'])
                 ->parameters(['aportes-retiradas' => 'movimento']);
             Route::post('aportes-retiradas/{movimento}/cancelamento', [MovimentoCapitalController::class, 'cancelar'])->name('aportes-retiradas.cancelamento');
+
+            Route::apiResource('transferencias', TransferenciaContaController::class)->only(['index', 'store'])
+                ->parameters(['transferencias' => 'transferencia']);
+            Route::post('transferencias/{transferencia}/cancelamento', [TransferenciaContaController::class, 'cancelar'])->name('transferencias.cancelamento');
         });
 
         Route::apiResource('pessoas', PessoaController::class)->only(['index', 'store', 'update']);
