@@ -15,9 +15,10 @@ import AlertaErros from '../AlertaErros.vue'
 import DialogoBaixa from './DialogoBaixa.vue'
 import DialogoCancelamento from './DialogoCancelamento.vue'
 import FormLancamento from './FormLancamento.vue'
+import DialogoExclusao from './DialogoExclusao.vue'
 import SeloSituacao from './SeloSituacao.vue'
 
-/** Ficha do lançamento: dados, baixa/estorno/cancelamento, comprovantes e histórico de alterações. */
+/** Ficha do lançamento: dados, baixa/estorno/cancelamento/exclusão, comprovantes e histórico de alterações. */
 const props = defineProps({ id: { type: Number, default: null } })
 const emit = defineEmits(['fechar', 'alterado'])
 
@@ -62,8 +63,9 @@ async function estornar() {
   } catch { /* exibido no diálogo */ }
 }
 
-// Cancelamento
+// Cancelamento e exclusão
 const cancelarAberto = ref(false)
+const excluirAberto = ref(false)
 
 // Anexos
 const entrada = ref(null)
@@ -104,7 +106,7 @@ const tamanho = (b) => (b >= 1048576 ? `${(b / 1048576).toFixed(1)} MB` : `${Mat
 
 const ACAO = {
   CRIADO: 'Criado', ALTERADO: 'Alterado', BAIXA: 'Baixa (pagamento)', ESTORNO: 'Estorno do pagamento',
-  CANCELAMENTO: 'Cancelado', ANEXO_INCLUIDO: 'Comprovante anexado', ANEXO_REMOVIDO: 'Comprovante removido',
+  CANCELAMENTO: 'Cancelado', EXCLUIDO: 'Excluído', ANEXO_INCLUIDO: 'Comprovante anexado', ANEXO_REMOVIDO: 'Comprovante removido',
 }
 const CAMPO = {
   descricao: 'Descrição', valor: 'Valor', valor_pago: 'Valor pago', data_competencia: 'Competência', data_vencimento: 'Vencimento',
@@ -130,7 +132,7 @@ const mudancas = (h) => {
   <Sheet :open="!!id" @update:open="(v) => !v && emit('fechar')">
     <SheetContent class="w-full overflow-y-auto sm:max-w-lg">
       <SheetHeader>
-        <SheetTitle>{{ l?.descricao ?? 'Lançamento' }}</SheetTitle>
+        <SheetTitle :class="{ 'line-through': l?.excluido }">{{ l?.descricao ?? 'Lançamento' }}</SheetTitle>
         <SheetDescription v-if="l">{{ l.tipo_label }} · {{ l.categoria }}</SheetDescription>
       </SheetHeader>
 
@@ -146,12 +148,13 @@ const mudancas = (h) => {
           </div>
 
           <div class="flex flex-wrap gap-2">
-            <Button v-if="['PENDENTE', 'VENCIDO'].includes(l.situacao)" size="sm" @click="baixar = true">
+            <Button v-if="!l.excluido && ['PENDENTE', 'VENCIDO'].includes(l.situacao)" size="sm" @click="baixar = true">
               <CircleCheck /> {{ l.tipo === 'RECEITA' ? 'Receber' : 'Pagar' }}
             </Button>
-            <Button v-if="l.situacao !== 'CANCELADO'" size="sm" variant="outline" @click="editar = true"><Pencil /> Editar</Button>
-            <Button v-if="l.situacao === 'PAGO'" size="sm" variant="outline" @click="estornoAberto = true"><Undo2 /> Estornar</Button>
-            <Button v-if="['PENDENTE', 'VENCIDO'].includes(l.situacao)" size="sm" variant="ghost" class="text-destructive" @click="cancelarAberto = true"><Ban /> Cancelar</Button>
+            <Button v-if="!l.excluido && l.situacao !== 'CANCELADO'" size="sm" variant="outline" @click="editar = true"><Pencil /> Editar</Button>
+            <Button v-if="!l.excluido && l.situacao === 'PAGO'" size="sm" variant="outline" @click="estornoAberto = true"><Undo2 /> Estornar</Button>
+            <Button v-if="!l.excluido && ['PENDENTE', 'VENCIDO'].includes(l.situacao)" size="sm" variant="ghost" class="text-destructive" @click="cancelarAberto = true"><Ban /> Cancelar</Button>
+            <Button v-if="!l.excluido && l.situacao !== 'PAGO'" size="sm" variant="ghost" class="text-destructive" @click="excluirAberto = true"><Trash2 /> Excluir</Button>
           </div>
 
           <dl class="grid grid-cols-2 gap-x-4 gap-y-3 text-sm">
@@ -169,6 +172,10 @@ const mudancas = (h) => {
             <div v-if="l.total_parcelas"><dt class="text-xs text-muted-foreground">Parcela</dt><dd>{{ l.parcela }} de {{ l.total_parcelas }}</dd></div>
             <div v-if="l.documento"><dt class="text-xs text-muted-foreground">Documento</dt><dd>{{ l.documento }}</dd></div>
             <div v-if="l.observacoes" class="col-span-2"><dt class="text-xs text-muted-foreground">Observações</dt><dd class="whitespace-pre-line">{{ l.observacoes }}</dd></div>
+            <div v-if="l.excluido" class="col-span-2 rounded-md border border-destructive/40 bg-destructive/5 px-3 py-2">
+              <dt class="text-xs font-medium text-destructive">Excluído em {{ new Date(l.excluido_em).toLocaleDateString('pt-BR') }}</dt>
+              <dd>{{ l.motivo_exclusao }}</dd>
+            </div>
             <div v-if="l.motivo_cancelamento" class="col-span-2"><dt class="text-xs text-muted-foreground">Motivo do cancelamento</dt><dd>{{ l.motivo_cancelamento }}</dd></div>
           </dl>
 
@@ -176,14 +183,14 @@ const mudancas = (h) => {
           <section>
             <div class="mb-2 flex items-center justify-between">
               <h3 class="flex items-center gap-1.5 text-sm font-medium"><Paperclip class="size-4" /> Comprovantes</h3>
-              <Button size="sm" variant="outline" :disabled="enviandoAnexo" @click="entrada.click()">{{ enviandoAnexo ? 'Enviando…' : 'Anexar' }}</Button>
+              <Button v-if="!l.excluido" size="sm" variant="outline" :disabled="enviandoAnexo" @click="entrada.click()">{{ enviandoAnexo ? 'Enviando…' : 'Anexar' }}</Button>
               <input ref="entrada" type="file" class="hidden" accept=".pdf,.jpg,.jpeg,.png,.webp,.heic,.xml,.xls,.xlsx,.csv,.doc,.docx,.txt" @change="anexar" />
             </div>
             <ul v-if="l.anexos?.length" class="divide-y rounded-md border text-sm">
               <li v-for="a in l.anexos" :key="a.id" class="flex items-center gap-2 px-3 py-2">
                 <span class="min-w-0 flex-1 truncate">{{ a.nome_original }} <span class="text-xs text-muted-foreground">· {{ tamanho(a.tamanho) }}</span></span>
                 <Button size="icon" variant="ghost" class="size-7" aria-label="Baixar" @click="baixarAnexo(a)"><Download /></Button>
-                <Button size="icon" variant="ghost" class="size-7 text-destructive" aria-label="Remover" @click="removerAnexo(a)"><Trash2 /></Button>
+                <Button v-if="!l.excluido" size="icon" variant="ghost" class="size-7 text-destructive" aria-label="Remover" @click="removerAnexo(a)"><Trash2 /></Button>
               </li>
             </ul>
             <p v-else class="text-sm text-muted-foreground">Nenhum comprovante. Anexe a nota, o boleto ou o recibo (PDF ou foto).</p>
@@ -235,4 +242,5 @@ const mudancas = (h) => {
   </Dialog>
 
   <DialogoCancelamento v-model:open="cancelarAberto" :lancamento="l" @cancelado="alterou" />
+  <DialogoExclusao v-model:open="excluirAberto" :lancamento="l" @excluido="alterou" />
 </template>

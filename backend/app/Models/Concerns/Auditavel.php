@@ -34,7 +34,15 @@ trait Auditavel
             $m->registrarAuditoria($m->acaoAuditoria ?? 'ALTERADO', $m->paraJson($antes), [...$m->paraJson($mudou), ...$m->extraAuditoria]);
         });
 
-        static::deleted(fn ($m) => $m->registrarAuditoria('EXCLUIDO', $m->camposAuditaveis($m->getAttributes()), null));
+        static::deleted(function ($m) {
+            // Exclusão lógica (SoftDeletes): o registro continua existindo, então basta o evento com o motivo.
+            if (method_exists($m, 'isForceDeleting') && ! $m->isForceDeleting()) {
+                $m->registrarAuditoria($m->acaoAuditoria ?? 'EXCLUIDO', null, $m->extraAuditoria ?: null);
+
+                return;
+            }
+            $m->registrarAuditoria('EXCLUIDO', $m->camposAuditaveis($m->getAttributes()), null);
+        });
     }
 
     public function historicoAlteracoes(): MorphMany

@@ -2,7 +2,7 @@
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { watchDebounced } from '@vueuse/core'
-import { Ban, ChevronLeft, ChevronRight, Download, Paperclip, Pencil, Plus, Search, SlidersHorizontal } from '@lucide/vue'
+import { Ban, ChevronLeft, ChevronRight, Download, Paperclip, Pencil, Plus, Search, SlidersHorizontal, Trash2 } from '@lucide/vue'
 import { toast } from 'vue-sonner'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -15,6 +15,7 @@ import http from '../../api/http'
 import AlertaErros from '../../components/AlertaErros.vue'
 import DetalheLancamento from '../../components/financeiro/DetalheLancamento.vue'
 import DialogoCancelamento from '../../components/financeiro/DialogoCancelamento.vue'
+import DialogoExclusao from '../../components/financeiro/DialogoExclusao.vue'
 import FormLancamento from '../../components/financeiro/FormLancamento.vue'
 import SeloSituacao from '../../components/financeiro/SeloSituacao.vue'
 import ValorTipo from '../../components/financeiro/ValorTipo.vue'
@@ -40,6 +41,8 @@ const filtros = ref({
   categoria_id: q.categoria_id ?? TODOS,
   lote_id: q.lote_id ?? TODOS,
   busca: q.busca ?? '',
+  // Excluídos ficam fora da lista por padrão; marcados, aparecem riscados (nunca entram nos totais).
+  excluidos: q.excluidos === '1',
 })
 const pagina = ref(1)
 
@@ -68,6 +71,7 @@ const params = computed(() => {
     categoria_id: f.categoria_id === TODOS ? undefined : [f.categoria_id],
     lote_id: f.lote_id === TODOS ? undefined : f.lote_id,
     busca: f.busca.trim() || undefined,
+    excluidos: f.excluidos ? 1 : undefined,
   }
 })
 
@@ -95,13 +99,14 @@ function sincronizar() {
     inicio: f.periodo === 'custom' ? f.inicio : undefined, fim: f.periodo === 'custom' ? f.fim : undefined,
     categoria_id: f.categoria_id === TODOS ? undefined : f.categoria_id,
     lote_id: f.lote_id === TODOS ? undefined : f.lote_id, busca: f.busca.trim() || undefined,
+    excluidos: f.excluidos ? '1' : undefined,
   }
   router.replace({ query })
   pagina.value = 1
   carregar()
 }
 watch(() => [filtros.value.tipo, filtros.value.situacao, filtros.value.base, filtros.value.periodo, filtros.value.inicio,
-  filtros.value.fim, filtros.value.categoria_id, filtros.value.lote_id], sincronizar, { deep: true })
+  filtros.value.fim, filtros.value.categoria_id, filtros.value.lote_id, filtros.value.excluidos], sincronizar, { deep: true })
 watchDebounced(() => filtros.value.busca, sincronizar, { debounce: 350 })
 watch(pagina, carregar)
 carregar()
@@ -113,7 +118,7 @@ const rotuloData = computed(() => ({ pagamento: 'Pagamento', vencimento: 'Vencim
 const filtrosAbertos = ref(false)
 const filtrosAtivos = computed(() => {
   const f = filtros.value
-  return [f.tipo !== TODOS, f.situacao.length > 0, f.base !== 'competencia', f.periodo !== 'mes', f.categoria_id !== TODOS, f.lote_id !== TODOS].filter(Boolean).length
+  return [f.tipo !== TODOS, f.situacao.length > 0, f.base !== 'competencia', f.periodo !== 'mes', f.categoria_id !== TODOS, f.lote_id !== TODOS, f.excluidos].filter(Boolean).length
 })
 
 const totais = computed(() => meta.value?.totais)
@@ -131,6 +136,15 @@ function cancelar(lancamento) {
   paraCancelar.value = lancamento
   cancelamentoAberto.value = true
 }
+const exclusaoAberta = ref(false)
+const paraExcluir = ref(null)
+function excluir(lancamento) {
+  paraExcluir.value = lancamento
+  exclusaoAberta.value = true
+}
+const qtdExcluidos = computed(() => totais.value?.excluidos ?? 0)
+/** Cancelado e excluído ficam esmaecidos; excluído também riscado. */
+const classeLinha = (l) => [l.situacao === 'CANCELADO' || l.excluido ? 'opacity-60' : '', l.excluido ? 'line-through' : '']
 const detalheId = ref(null)
 const padraoNovo = computed(() => ({
   ...(filtros.value.tipo !== TODOS ? { tipo: filtros.value.tipo } : {}),
@@ -154,7 +168,7 @@ async function exportar() {
       'Valor pago', 'Conta', 'Forma', 'Fornecedor/Cliente', 'Lote', 'Documento', 'Observações']
     const csv = [cab.map(cel).join(';'), ...linhas.map((l) => [
       l.tipo_label, l.descricao, l.categoria, l.grupo_custo_label, num(l.valor), dataBr(l.data_competencia), dataBr(l.data_vencimento),
-      l.situacao_label, l.data_pagamento ? dataBr(l.data_pagamento) : '', num(l.valor_pago), l.conta, l.forma_pagamento_label,
+      l.excluido ? `Excluído (${l.situacao_label})` : l.situacao_label, l.data_pagamento ? dataBr(l.data_pagamento) : '', num(l.valor_pago), l.conta, l.forma_pagamento_label,
       l.pessoa, l.lote, l.documento, l.observacoes,
     ].map(cel).join(';'))].join('\r\n')
     const url = URL.createObjectURL(new Blob(['﻿' + csv], { type: 'text/csv;charset=utf-8' }))
@@ -226,6 +240,9 @@ async function exportar() {
           <SelectItem v-for="l in lotes" :key="l.id" :value="String(l.id)">{{ l.nome }}</SelectItem>
         </SelectContent>
       </Select>
+      <label class="flex items-center gap-2 text-sm text-muted-foreground">
+        <input v-model="filtros.excluidos" type="checkbox" class="size-4 accent-primary" /> Mostrar excluídos<template v-if="qtdExcluidos"> ({{ qtdExcluidos }})</template>
+      </label>
       </div>
     </template>
   </CabecalhoPagina>
@@ -248,13 +265,13 @@ async function exportar() {
       </CardContent></Card>
     </div>
     <p class="text-xs text-muted-foreground">
-      Totais somam pagos e em aberto pelo valor original{{ filtros.situacao.includes('CANCELADO') ? '' : '; cancelados ficam de fora' }}.
+      Totais somam pagos e em aberto pelo valor original{{ filtros.situacao.includes('CANCELADO') ? '' : '; cancelados ficam de fora' }}{{ filtros.excluidos ? '; excluídos (riscados) nunca entram' : '' }}.
       O saldo em conta (só o que foi pago) está na Visão geral e no Fluxo de caixa.
     </p>
 
     <!-- Celular: lista em cartões, com o valor sempre visível -->
     <Card class="gap-0 divide-y py-0 sm:hidden">
-      <button v-for="l in lista" :key="l.id" class="flex w-full flex-col gap-1 px-4 py-3 text-left hover:bg-accent/50" :class="l.situacao === 'CANCELADO' ? 'opacity-60' : ''" @click="detalheId = l.id">
+      <button v-for="l in lista" :key="l.id" class="flex w-full flex-col gap-1 px-4 py-3 text-left hover:bg-accent/50" :class="classeLinha(l)" @click="detalheId = l.id">
         <span class="flex w-full items-start justify-between gap-3">
           <span class="min-w-0 truncate font-medium">{{ l.descricao }} <Paperclip v-if="l.anexos_count" class="inline size-3.5 text-muted-foreground" /></span>
           <ValorTipo :valor="l.valor" :tipo="l.tipo" class="shrink-0 font-semibold" />
@@ -267,7 +284,9 @@ async function exportar() {
           <span class="text-xs tabular-nums text-muted-foreground">{{ rotuloData }} {{ dataBr(l['data_' + filtros.base]) }}</span>
         </span>
       </button>
-      <p v-if="!lista.length && !carregando" class="py-10 text-center text-sm text-muted-foreground">Nenhum lançamento encontrado com esses filtros.</p>
+      <p v-if="!lista.length && !carregando" class="py-10 text-center text-sm text-muted-foreground">
+        Nenhum lançamento encontrado com esses filtros.<template v-if="qtdExcluidos && !filtros.excluidos"> Há {{ qtdExcluidos }} excluído(s) oculto(s): marque "Mostrar excluídos" para vê-los.</template>
+      </p>
     </Card>
 
     <Card class="hidden py-0 sm:flex">
@@ -280,11 +299,11 @@ async function exportar() {
             <TableHead class="hidden xl:table-cell">Lote</TableHead>
             <TableHead class="hidden sm:table-cell">Situação</TableHead>
             <TableHead class="text-right">Valor</TableHead>
-            <TableHead class="w-12 sm:w-20"><span class="sr-only">Ações</span></TableHead>
+            <TableHead class="w-12 sm:w-28"><span class="sr-only">Ações</span></TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
-          <TableRow v-for="l in lista" :key="l.id" class="cursor-pointer" :class="l.situacao === 'CANCELADO' ? 'opacity-60' : ''" tabindex="0"
+          <TableRow v-for="l in lista" :key="l.id" class="cursor-pointer" :class="classeLinha(l)" tabindex="0"
             @click="detalheId = l.id" @keydown.enter="detalheId = l.id">
             <TableCell class="tabular-nums">{{ dataBr(l['data_' + filtros.base]) }}</TableCell>
             <TableCell class="max-w-72">
@@ -300,16 +319,21 @@ async function exportar() {
             <TableCell class="hidden sm:table-cell"><SeloSituacao :situacao="l.situacao" :tipo="l.tipo" /></TableCell>
             <TableCell class="text-right"><ValorTipo :valor="l.valor" :tipo="l.tipo" /></TableCell>
             <TableCell class="px-1 text-right">
-              <!-- Cancelado não pode ser alterado (a API recusa). -->
-              <Button v-if="l.situacao !== 'CANCELADO'" size="icon-sm" variant="ghost" title="Editar" :aria-label="`Editar ${l.descricao}`"
+              <!-- Cancelado e excluído não podem ser alterados (a API recusa). -->
+              <Button v-if="!l.excluido && l.situacao !== 'CANCELADO'" size="icon-sm" variant="ghost" title="Editar" :aria-label="`Editar ${l.descricao}`"
                 @click.stop="abrirForm(l)" @keydown.enter.stop><Pencil /></Button>
               <!-- Pago precisa ser estornado antes de cancelar (a API recusa). -->
-              <Button v-if="['PENDENTE', 'VENCIDO'].includes(l.situacao)" size="icon-sm" variant="ghost" class="hidden text-destructive sm:inline-flex" title="Cancelar" :aria-label="`Cancelar ${l.descricao}`"
+              <Button v-if="!l.excluido && ['PENDENTE', 'VENCIDO'].includes(l.situacao)" size="icon-sm" variant="ghost" class="hidden text-destructive sm:inline-flex" title="Cancelar" :aria-label="`Cancelar ${l.descricao}`"
                 @click.stop="cancelar(l)" @keydown.enter.stop><Ban /></Button>
+              <!-- Pago precisa ser estornado antes de excluir (a API recusa). -->
+              <Button v-if="!l.excluido && l.situacao !== 'PAGO'" size="icon-sm" variant="ghost" class="hidden text-destructive sm:inline-flex" title="Excluir" :aria-label="`Excluir ${l.descricao}`"
+                @click.stop="excluir(l)" @keydown.enter.stop><Trash2 /></Button>
             </TableCell>
           </TableRow>
           <TableRow v-if="!lista.length && !carregando">
-            <TableCell colspan="7" class="py-10 text-center text-muted-foreground">Nenhum lançamento encontrado com esses filtros.</TableCell>
+            <TableCell colspan="7" class="py-10 text-center text-muted-foreground">
+              Nenhum lançamento encontrado com esses filtros.<template v-if="qtdExcluidos && !filtros.excluidos"> Há {{ qtdExcluidos }} excluído(s) oculto(s): marque "Mostrar excluídos" para vê-los.</template>
+            </TableCell>
           </TableRow>
         </TableBody>
       </Table>
@@ -324,5 +348,6 @@ async function exportar() {
 
   <FormLancamento v-model:open="formAberto" :lancamento="emEdicao" :padrao="padraoNovo" @salvo="carregar" />
   <DialogoCancelamento v-model:open="cancelamentoAberto" :lancamento="paraCancelar" @cancelado="carregar" />
+  <DialogoExclusao v-model:open="exclusaoAberta" :lancamento="paraExcluir" @excluido="carregar" />
   <DetalheLancamento :id="detalheId" @fechar="detalheId = null" @alterado="carregar" />
 </template>

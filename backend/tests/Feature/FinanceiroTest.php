@@ -186,7 +186,35 @@ class FinanceiroTest extends TestCase
         $this->getJson('/api/financeiro/lancamentos')->assertJsonCount(1, 'data')->assertJsonPath('meta.totais.despesas', 100);
         $this->getJson('/api/financeiro/lancamentos?situacao[]=CANCELADO')->assertJsonCount(2, 'data');
         $this->patchJson("/api/financeiro/lancamentos/{$p[2]['id']}", ['descricao' => 'y'])->assertStatus(409);
-        $this->deleteJson("/api/financeiro/lancamentos/{$p[0]['id']}")->assertStatus(405);
+    }
+
+    public function test_exclusao_tira_de_tudo_mas_fica_consultavel(): void
+    {
+        $p = $this->lancar(['valor' => 300, 'parcelas' => 3]);
+        $pago = $this->lancar(['valor' => 50, 'descricao' => 'Pago'])[0];
+        $this->postJson("/api/financeiro/lancamentos/{$pago['id']}/baixa", ['data_pagamento' => '2026-11-03', 'conta_financeira_id' => $this->caixa->id])->assertOk();
+
+        $this->deleteJson("/api/financeiro/lancamentos/{$p[0]['id']}")->assertUnprocessable()->assertJsonPath('errors.0.source.pointer', '/motivo');
+        $this->deleteJson("/api/financeiro/lancamentos/{$pago['id']}", ['motivo' => 'x'])->assertStatus(409);
+        $this->deleteJson("/api/financeiro/lancamentos/{$p[1]['id']}", ['motivo' => 'Lançado errado', 'parcelas_seguintes' => true])
+            ->assertOk()->assertJsonCount(2, 'data')->assertJsonPath('data.0.excluido', true);
+
+        // Fora da lista e dos totais por padrão; com excluidos=1 volta à lista, marcado, sem mexer nos totais.
+        $this->getJson('/api/financeiro/lancamentos?tipo=DESPESA')->assertJsonCount(2, 'data')
+            ->assertJsonPath('meta.totais.despesas', 150)->assertJsonPath('meta.totais.excluidos', 2);
+        $lista = $this->getJson('/api/financeiro/lancamentos?tipo=DESPESA&excluidos=1')->assertJsonCount(4, 'data')
+            ->assertJsonPath('meta.totais.despesas', 150)->json('data');
+        $this->assertSame(2, collect($lista)->where('excluido', true)->count());
+
+        // Ficha e histórico continuam acessíveis; alterar, baixar ou excluir de novo, não.
+        $this->getJson("/api/financeiro/lancamentos/{$p[1]['id']}")->assertOk()
+            ->assertJsonPath('data.excluido', true)->assertJsonPath('data.motivo_exclusao', 'Lançado errado');
+        $this->assertSame('EXCLUIDO', $this->getJson("/api/financeiro/lancamentos/{$p[1]['id']}/historico")->json('data.0.acao'));
+        $this->patchJson("/api/financeiro/lancamentos/{$p[1]['id']}", ['descricao' => 'y'])->assertNotFound();
+        $this->deleteJson("/api/financeiro/lancamentos/{$p[1]['id']}", ['motivo' => 'x'])->assertNotFound();
+        $this->postJson('/api/financeiro/lancamentos/baixa-em-lote', ['ids' => [$p[2]['id']], 'data_pagamento' => '2026-11-03', 'conta_financeira_id' => $this->caixa->id])
+            ->assertUnprocessable();
+        $this->assertSoftDeleted('lancamentos', ['id' => $p[2]['id']]);
     }
 
     public function test_baixa_em_lote_e_atomica(): void

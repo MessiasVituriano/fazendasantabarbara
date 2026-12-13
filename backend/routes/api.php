@@ -168,11 +168,11 @@ Route::middleware(['auth:sanctum', 'fazenda'])->group(function () {
                 ->parameters(['categorias' => 'categoria']);
 
             Route::post('lancamentos/baixa-em-lote', [LancamentoController::class, 'baixarEmLote'])->name('lancamentos.baixa-em-lote');
-            Route::apiResource('lancamentos', LancamentoController::class)->except(['destroy']);
+            Route::apiResource('lancamentos', LancamentoController::class)->withTrashed(['show']);
             Route::post('lancamentos/{lancamento}/baixa', [LancamentoController::class, 'baixar'])->name('lancamentos.baixa');
             Route::post('lancamentos/{lancamento}/estorno', [LancamentoController::class, 'estornar'])->name('lancamentos.estorno');
             Route::post('lancamentos/{lancamento}/cancelamento', [LancamentoController::class, 'cancelar'])->name('lancamentos.cancelamento');
-            Route::get('lancamentos/{lancamento}/historico', [LancamentoController::class, 'historico'])->name('lancamentos.historico');
+            Route::get('lancamentos/{lancamento}/historico', [LancamentoController::class, 'historico'])->name('lancamentos.historico')->withTrashed();
             Route::post('lancamentos/{lancamento}/anexos', [AnexoLancamentoController::class, 'store'])->name('lancamentos.anexos.store');
             Route::get('anexos/{anexo}', [AnexoLancamentoController::class, 'download'])->name('anexos.download');
             Route::delete('anexos/{anexo}', [AnexoLancamentoController::class, 'destroy'])->name('anexos.destroy');

@@ -22,6 +22,7 @@ class LancamentoController extends Controller
      * Filtros: tipo, situacao[] (PENDENTE|VENCIDO|PAGO|CANCELADO|EM_ABERTO), categoria_id[], lote_id ("sem" = sem lote),
      * pessoa_id, conta_financeira_id, busca, inicio/fim sobre `base` (competencia|vencimento|pagamento).
      * meta.totais soma o filtro inteiro (não só a página), ignorando cancelados quando não filtrados.
+     * Excluídos nunca entram nos totais; com `excluidos=1` aparecem na lista (marcados), e meta.totais.excluidos os conta.
      * Em meta.totais, `pago` usa o valor efetivamente pago (com juros/desconto) e `pendente` o valor original do que está em aberto.
      */
     public function index(Request $request): AnonymousResourceCollection
@@ -35,6 +36,7 @@ class LancamentoController extends Controller
             'inicio' => ['nullable', 'date_format:Y-m-d'],
             'fim' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:inicio'],
             'ordem' => ['nullable', Rule::in(['asc', 'desc'])],
+            'excluidos' => ['nullable', 'boolean'],
         ]);
         $coluna = 'data_'.($dados['base'] ?? 'vencimento');
 
@@ -58,9 +60,11 @@ class LancamentoController extends Controller
             SUM(CASE WHEN situacao = 'PAGO' THEN valor_pago ELSE 0 END) AS pago,
             SUM(CASE WHEN situacao = 'PENDENTE' THEN valor ELSE 0 END) AS pendente,
             COUNT(*) AS quantidade")->first();
+        $excluidos = $filtro()->onlyTrashed()->count();
 
         $ordem = $dados['ordem'] ?? ($coluna === 'data_vencimento' ? 'asc' : 'desc');
         $pagina = $filtro()
+            ->when($dados['excluidos'] ?? false, fn ($q) => $q->withTrashed())
             ->with(['categoria:id,nome', 'pessoa:id,nome', 'lote:id,nome', 'conta:id,nome'])
             ->withCount('anexos')
             ->orderBy($coluna === 'data_pagamento' ? 'data_pagamento' : $coluna, $ordem)
@@ -74,6 +78,7 @@ class LancamentoController extends Controller
             'saldo' => round((float) $totais->receitas - (float) $totais->despesas, 2),
             'pago' => round((float) $totais->pago, 2),
             'pendente' => round((float) $totais->pendente, 2),
+            'excluidos' => $excluidos,
         ]]]);
     }
 
@@ -128,6 +133,17 @@ class LancamentoController extends Controller
         ], [], ['motivo' => 'motivo do cancelamento']);
 
         return LancamentoResource::collection($this->financeiro->cancelar($lancamento, $dados['motivo'], $dados['parcelas_seguintes'] ?? false));
+    }
+
+    /** Exclusão lógica (com motivo); `parcelas_seguintes` exclui também as próximas parcelas não pagas. */
+    public function destroy(Request $request, Lancamento $lancamento): AnonymousResourceCollection
+    {
+        $dados = $request->validate([
+            'motivo' => ['required', 'string', 'max:255'],
+            'parcelas_seguintes' => ['sometimes', 'boolean'],
+        ], [], ['motivo' => 'motivo da exclusão']);
+
+        return LancamentoResource::collection($this->financeiro->excluir($lancamento, $dados['motivo'], $dados['parcelas_seguintes'] ?? false));
     }
 
     /** Trilha de auditoria do lançamento (mais recente primeiro). */
