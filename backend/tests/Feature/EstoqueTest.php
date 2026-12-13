@@ -108,6 +108,10 @@ class EstoqueTest extends TestCase
         $this->assertSame(10.0, (float) $item->saldo);
         $this->assertSame(2.0, (float) $item->custo_unitario);
         $this->assertNotNull($entradaAntiga);
+
+        $this->getJson('/api/estoque/movimentos')->assertOk()->assertJsonCount(3, 'data');
+        $this->getJson('/api/estoque/movimentos?cancelados=0')->assertOk()
+            ->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', $entradaAntiga)->assertJsonPath('meta.total', 1);
     }
 
     public function test_item_desativado_nao_movimenta_e_sai_da_lista(): void

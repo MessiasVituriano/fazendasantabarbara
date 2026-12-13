@@ -110,7 +110,8 @@ const pagina = ref(1)
 const ultimaPagina = ref(1)
 const total = ref(0)
 const carregandoMov = ref(false)
-const filtrosMov = reactive({ tipo: TODOS, item: route.query.item ?? TODOS, inicio: '', fim: '' })
+// Cancelados ficam fora por padrão: só aparece o que conta no saldo.
+const filtrosMov = reactive({ tipo: TODOS, item: route.query.item ?? TODOS, inicio: '', fim: '', cancelados: false })
 
 async function carregarMovimentos() {
   carregandoMov.value = true
@@ -120,6 +121,7 @@ async function carregarMovimentos() {
       item_estoque_id: filtrosMov.item === TODOS ? undefined : filtrosMov.item,
       inicio: filtrosMov.inicio || undefined,
       fim: filtrosMov.fim || undefined,
+      cancelados: filtrosMov.cancelados ? undefined : 0,
       page: pagina.value,
     } })
     movimentos.value = data.data
@@ -133,7 +135,7 @@ async function carregarMovimentos() {
   }
 }
 if (aba.value === 'movimentos') carregarMovimentos()
-watch(() => [filtrosMov.tipo, filtrosMov.item, filtrosMov.inicio, filtrosMov.fim], () => {
+watch(() => [filtrosMov.tipo, filtrosMov.item, filtrosMov.inicio, filtrosMov.fim, filtrosMov.cancelados], () => {
   pagina.value = 1
   router.replace({ query: { ...route.query, item: filtrosMov.item === TODOS ? undefined : filtrosMov.item } })
   carregarMovimentos()
@@ -356,6 +358,9 @@ async function cancelarMovimento() {
           <span class="text-muted-foreground">até</span>
           <Input v-model="filtrosMov.fim" type="date" class="h-8 w-36" aria-label="Até" />
         </div>
+        <label class="flex items-center gap-2 text-sm pointer-coarse:min-h-11">
+          <input v-model="filtrosMov.cancelados" type="checkbox" class="size-4 accent-primary" /> Mostrar cancelados
+        </label>
       </template>
     </template>
   </CabecalhoPagina>
@@ -791,7 +796,7 @@ async function cancelarMovimento() {
         <DialogTitle>Cancelar movimento?</DialogTitle>
         <DialogDescription v-if="cancelando">
           {{ cancelando.tipo_label }} de {{ qtd(Math.abs(cancelando.quantidade)) }} {{ cancelando.item?.unidade_sigla }} de {{ cancelando.item?.nome }} em {{ dataBr(cancelando.data_movimento) }}.
-          O saldo é corrigido e o movimento continua no histórico como cancelado.
+          O saldo é corrigido e o movimento continua no histórico como cancelado (use "Mostrar cancelados" para vê-lo).
         </DialogDescription>
       </DialogHeader>
       <form id="form-cancelamento" class="grid gap-1.5" @submit.prevent="cancelarMovimento">
