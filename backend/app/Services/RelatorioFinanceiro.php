@@ -11,6 +11,7 @@ use App\Models\Lancamento;
 use App\Models\Lote;
 use App\Models\MovimentoCapital;
 use App\Models\Pessoa;
+use App\Models\TransferenciaConta;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
 
@@ -78,12 +79,13 @@ class RelatorioFinanceiro
             ->groupBy('tipo')->selectRaw('tipo, SUM(valor) AS total')->toBase()->pluck('total', 'tipo');
         $saldoInicial = (float) (clone $contas)->where('data_saldo_inicial', '<', $de)->sum('saldo_inicial')
             + $this->liquidoPago(fn ($q) => $q->where('data_pagamento', '<', $de), $contaId)
-            + (float) ($capitalAnterior['APORTE'] ?? 0) - (float) ($capitalAnterior['RETIRADA'] ?? 0);
+            + (float) ($capitalAnterior['APORTE'] ?? 0) - (float) ($capitalAnterior['RETIRADA'] ?? 0)
+            + ($contaId ? $this->liquidoTransferencias($contaId, fn ($q) => $q->where('data_transferencia', '<', $de)) : 0.0);
 
         $periodos = [];
         for ($d = $inicio->copy(); $d->lte($fim); $agrupamento === 'dia' ? $d->addDay() : $d->addMonthNoOverflow()->startOfMonth()) {
             $k = $chave($d->toDateString());
-            $periodos[$k] ??= ['periodo' => $k, 'abertura_contas' => 0.0, 'aportes' => 0.0, 'retiradas' => 0.0, 'entradas' => 0.0, 'saidas' => 0.0, 'entradas_previstas' => 0.0, 'saidas_previstas' => 0.0];
+            $periodos[$k] ??= ['periodo' => $k, 'abertura_contas' => 0.0, 'aportes' => 0.0, 'retiradas' => 0.0, 'transferencias_recebidas' => 0.0, 'transferencias_enviadas' => 0.0, 'entradas' => 0.0, 'saidas' => 0.0, 'entradas_previstas' => 0.0, 'saidas_previstas' => 0.0];
         }
 
         // Aportes e retiradas mexem no saldo, mas ficam em colunas próprias: não são entradas nem saídas da operação.
@@ -93,6 +95,16 @@ class RelatorioFinanceiro
             ->selectRaw('data_movimento, tipo, SUM(valor) AS total')->toBase()->get();
         foreach ($capital as $c) {
             $periodos[$chave(substr($c->data_movimento, 0, 10))][$c->tipo === 'APORTE' ? 'aportes' : 'retiradas'] += (float) $c->total;
+        }
+
+        // Transferências só mudam de conta o dinheiro: no consolidado se anulam e ficam de fora; numa conta, colunas próprias.
+        if ($contaId) {
+            $transferencias = TransferenciaConta::validas()->daConta($contaId)->whereBetween('data_transferencia', [$de, $ate])
+                ->get(['data_transferencia', 'conta_origem_id', 'conta_destino_id', 'valor']);
+            foreach ($transferencias as $t) {
+                $coluna = (int) $t->conta_destino_id === $contaId ? 'transferencias_recebidas' : 'transferencias_enviadas';
+                $periodos[$chave($t->data_transferencia->toDateString())][$coluna] += (float) $t->valor;
+            }
         }
 
         foreach ((clone $contas)->whereBetween('data_saldo_inicial', [$de, $ate])->get() as $c) {
@@ -128,7 +140,8 @@ class RelatorioFinanceiro
         $linhas = [];
         foreach ($periodos as $p) {
             $p['saldo_inicial'] = round($saldo, 2);
-            $realizado = $p['abertura_contas'] + $p['aportes'] - $p['retiradas'] + $p['entradas'] - $p['saidas'];
+            $realizado = $p['abertura_contas'] + $p['aportes'] - $p['retiradas'] + $p['transferencias_recebidas'] - $p['transferencias_enviadas']
+                + $p['entradas'] - $p['saidas'];
             $saldo += $realizado;
             $projetado += $realizado + $p['entradas_previstas'] - $p['saidas_previstas'];
             $linhas[] = array_map(fn ($v) => is_float($v) ? round($v, 2) : $v, [
@@ -281,6 +294,15 @@ class RelatorioFinanceiro
         return $s['RECEITA'] - $s['DESPESA'];
     }
 
+    /** Recebido menos enviado em transferências da conta (sem canceladas). */
+    private function liquidoTransferencias(int $contaId, callable $filtro): float
+    {
+        $q = TransferenciaConta::validas()->daConta($contaId);
+        $filtro($q);
+
+        return (float) $q->toBase()->selectRaw('SUM(CASE WHEN conta_destino_id = ? THEN valor ELSE -valor END) AS liquido', [$contaId])->first()->liquido;
+    }
+
     /** Em aberto agrupado por faixa de vencimento: vencido, hoje, próximos 7 dias, 8–30 dias, depois. */
     private function agendaEmAberto(TipoLancamento $tipo, Carbon $hoje): array
     {
@@ -386,6 +408,8 @@ class RelatorioFinanceiro
             'abertura_contas' => $soma('abertura_contas'),
             'aportes' => $soma('aportes'),
             'retiradas' => $soma('retiradas'),
+            'transferencias_recebidas' => $soma('transferencias_recebidas'),
+            'transferencias_enviadas' => $soma('transferencias_enviadas'),
             'entradas' => $soma('entradas'),
             'saidas' => $soma('saidas'),
             'resultado' => round($soma('entradas') - $soma('saidas'), 2),

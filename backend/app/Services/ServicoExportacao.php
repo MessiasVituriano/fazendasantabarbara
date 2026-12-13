@@ -26,6 +26,7 @@ use App\Models\Pessoa;
 use App\Models\Piquete;
 use App\Models\ProducaoLeite;
 use App\Models\ProdutoSanitario;
+use App\Models\TransferenciaConta;
 use App\Models\User;
 use App\Models\VacinaSanidade;
 use Illuminate\Support\Facades\File;
@@ -41,7 +42,7 @@ class ServicoExportacao
 {
     /** Tabelas de cada fazenda, na ordem em que podem ser apagadas (dependentes antes). */
     public const MODELOS = [
-        HistoricoAlteracao::class, AnexoLancamento::class, Lancamento::class, MovimentoCapital::class,
+        HistoricoAlteracao::class, AnexoLancamento::class, Lancamento::class, MovimentoCapital::class, TransferenciaConta::class,
         MovimentoEstoque::class, ItemEstoque::class, MetaEngorda::class, AnimalLote::class,
         VacinaSanidade::class, ProdutoSanitario::class, CategoriaSanitaria::class,
         ProducaoLeite::class, Pesagem::class, EstimativaPeso::class, EventoReprodutivo::class, FotoAnimal::class, HistoricoPastoreio::class,

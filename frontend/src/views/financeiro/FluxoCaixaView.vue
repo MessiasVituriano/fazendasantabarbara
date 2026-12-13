@@ -59,7 +59,9 @@ watch([periodo, conta, agrupamento], carregar, { immediate: true, deep: true })
 const rotulo = (p) => (p.length > 7 ? dataBr(p) : mesCurto(p))
 const temAbertura = computed(() => dados.value?.totais.abertura_contas !== 0)
 const temCapital = computed(() => !!dados.value && (dados.value.totais.aportes !== 0 || dados.value.totais.retiradas !== 0))
-const colunasRealizado = computed(() => 5 + (temAbertura.value ? 1 : 0) + (temCapital.value ? 2 : 0))
+// Transferências entre contas só aparecem no filtro por uma conta: no consolidado elas se anulam.
+const temTransferencias = computed(() => !!dados.value && (dados.value.totais.transferencias_recebidas !== 0 || dados.value.totais.transferencias_enviadas !== 0))
+const colunasRealizado = computed(() => 5 + (temAbertura.value ? 1 : 0) + (temCapital.value ? 2 : 0) + (temTransferencias.value ? 2 : 0))
 const temPrevisao = computed(() => !!dados.value && !dados.value.conta_id)
 const vencidosPrevistos = computed(() => {
   const v = dados.value?.previsto_inclui_vencidos
@@ -72,9 +74,11 @@ const maior = (lista) => Math.max(1, ...lista.map((c) => c.total))
 function exportarCsv() {
   const d = dados.value
   const n = (v) => numero(v, 2).replace(/\./g, '')
-  const cab = ['Período', 'Saldo inicial', ...(temAbertura.value ? ['Abertura de contas'] : []), ...(temCapital.value ? ['Aportes', 'Retiradas'] : []), 'Entradas', 'Saídas', 'Resultado', 'Saldo final',
+  const cab = ['Período', 'Saldo inicial', ...(temAbertura.value ? ['Abertura de contas'] : []), ...(temCapital.value ? ['Aportes', 'Retiradas'] : []),
+    ...(temTransferencias.value ? ['Transferências recebidas', 'Transferências enviadas'] : []), 'Entradas', 'Saídas', 'Resultado', 'Saldo final',
     ...(temPrevisao.value ? ['Entradas previstas', 'Saídas previstas', 'Saldo projetado'] : [])]
-  const linhas = d.periodos.map((p) => [rotulo(p.periodo), n(p.saldo_inicial), ...(temAbertura.value ? [n(p.abertura_contas)] : []), ...(temCapital.value ? [n(p.aportes), n(p.retiradas)] : []), n(p.entradas), n(p.saidas),
+  const linhas = d.periodos.map((p) => [rotulo(p.periodo), n(p.saldo_inicial), ...(temAbertura.value ? [n(p.abertura_contas)] : []), ...(temCapital.value ? [n(p.aportes), n(p.retiradas)] : []),
+    ...(temTransferencias.value ? [n(p.transferencias_recebidas), n(p.transferencias_enviadas)] : []), n(p.entradas), n(p.saidas),
     n(p.resultado), n(p.saldo_final), ...(temPrevisao.value ? [n(p.entradas_previstas), n(p.saidas_previstas), n(p.saldo_projetado)] : [])])
   const csv = '﻿' + [cab, ...linhas].map((l) => l.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(';')).join('\r\n')
   const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }))
@@ -135,9 +139,10 @@ function exportarCsv() {
         <Card>
           <CardHeader><CardDescription>Saldo final (realizado)</CardDescription>
             <CardTitle class="text-xl tabular-nums" :class="corValor(dados.saldo_final)">{{ moeda(dados.saldo_final) }}</CardTitle></CardHeader>
-          <CardContent v-if="temAbertura || temCapital" class="space-y-0.5 text-xs text-muted-foreground">
+          <CardContent v-if="temAbertura || temCapital || temTransferencias" class="space-y-0.5 text-xs text-muted-foreground">
             <p v-if="temAbertura">Inclui {{ moeda(dados.totais.abertura_contas) }} de contas abertas no período.</p>
             <p v-if="temCapital">Inclui {{ moeda(dados.totais.aportes) }} de aportes e {{ moeda(dados.totais.retiradas) }} de retiradas.</p>
+            <p v-if="temTransferencias">Inclui {{ moeda(dados.totais.transferencias_recebidas) }} recebidos e {{ moeda(dados.totais.transferencias_enviadas) }} enviados em transferências entre contas.</p>
           </CardContent>
         </Card>
         <Card class="border-dashed">
@@ -192,6 +197,7 @@ function exportarCsv() {
           <CardDescription>
             Realizado = pagamentos efetivados. Previsto = contas em aberto pela data de vencimento (nunca entram no saldo).
             <template v-if="temCapital">Aportes e retiradas mudam o saldo, mas não entram em entradas, saídas nem resultado.</template>
+            <template v-if="temTransferencias">Transferências entre contas mudam o saldo desta conta, mas não o total da fazenda nem o resultado.</template>
           </CardDescription>
         </CardHeader>
         <CardContent class="overflow-x-auto">
@@ -208,6 +214,10 @@ function exportarCsv() {
                 <template v-if="temCapital">
                   <TableHead class="text-right">Aportes</TableHead>
                   <TableHead class="text-right">Retiradas</TableHead>
+                </template>
+                <template v-if="temTransferencias">
+                  <TableHead class="text-right">Transf. recebidas</TableHead>
+                  <TableHead class="text-right">Transf. enviadas</TableHead>
                 </template>
                 <TableHead class="text-right">Entradas</TableHead>
                 <TableHead class="text-right">Saídas</TableHead>
@@ -229,6 +239,10 @@ function exportarCsv() {
                   <TableCell class="text-right">{{ p.aportes ? moeda(p.aportes) : '—' }}</TableCell>
                   <TableCell class="text-right">{{ p.retiradas ? moeda(p.retiradas) : '—' }}</TableCell>
                 </template>
+                <template v-if="temTransferencias">
+                  <TableCell class="text-right">{{ p.transferencias_recebidas ? moeda(p.transferencias_recebidas) : '—' }}</TableCell>
+                  <TableCell class="text-right">{{ p.transferencias_enviadas ? moeda(p.transferencias_enviadas) : '—' }}</TableCell>
+                </template>
                 <TableCell class="text-right text-emerald-700 dark:text-emerald-400">{{ p.entradas ? moeda(p.entradas) : '—' }}</TableCell>
                 <TableCell class="text-right text-red-700 dark:text-red-400">{{ p.saidas ? moeda(p.saidas) : '—' }}</TableCell>
                 <TableCell class="text-right" :class="corValor(p.resultado)">{{ moeda(p.resultado) }}</TableCell>
@@ -248,6 +262,10 @@ function exportarCsv() {
                 <template v-if="temCapital">
                   <TableCell class="text-right">{{ moeda(dados.totais.aportes) }}</TableCell>
                   <TableCell class="text-right">{{ moeda(dados.totais.retiradas) }}</TableCell>
+                </template>
+                <template v-if="temTransferencias">
+                  <TableCell class="text-right">{{ moeda(dados.totais.transferencias_recebidas) }}</TableCell>
+                  <TableCell class="text-right">{{ moeda(dados.totais.transferencias_enviadas) }}</TableCell>
                 </template>
                 <TableCell class="text-right">{{ moeda(dados.totais.entradas) }}</TableCell>
                 <TableCell class="text-right">{{ moeda(dados.totais.saidas) }}</TableCell>
