@@ -325,8 +325,7 @@ async function exportar() {
               <!-- Pago precisa ser estornado antes de cancelar (a API recusa). -->
               <Button v-if="!l.excluido && ['PENDENTE', 'VENCIDO'].includes(l.situacao)" size="icon-sm" variant="ghost" class="hidden text-destructive sm:inline-flex" title="Cancelar" :aria-label="`Cancelar ${l.descricao}`"
                 @click.stop="cancelar(l)" @keydown.enter.stop><Ban /></Button>
-              <!-- Pago precisa ser estornado antes de excluir (a API recusa). -->
-              <Button v-if="!l.excluido && l.situacao !== 'PAGO'" size="icon-sm" variant="ghost" class="hidden text-destructive sm:inline-flex" title="Excluir" :aria-label="`Excluir ${l.descricao}`"
+              <Button v-if="!l.excluido" size="icon-sm" variant="ghost" class="hidden text-destructive sm:inline-flex" title="Excluir" :aria-label="`Excluir ${l.descricao}`"
                 @click.stop="excluir(l)" @keydown.enter.stop><Trash2 /></Button>
             </TableCell>
           </TableRow>

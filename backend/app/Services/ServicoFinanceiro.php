@@ -195,14 +195,10 @@ class ServicoFinanceiro
 
     /**
      * Exclui (logicamente) o lançamento: sai de listas, totais e saldos, mas continua guardado e consultável como excluído.
-     * Pago precisa ser estornado antes, para o saldo da conta não mudar sem rastro.
+     * Se estava pago, o valor sai do saldo da conta; o rastro fica no histórico (motivo e quem excluiu).
      */
     public function excluir(Lancamento $lancamento, string $motivo, bool $parcelasSeguintes = false): Collection
     {
-        if ($lancamento->situacao === SituacaoLancamento::PAGO) {
-            throw new RegraNegocioException('Este lançamento já foi pago. Estorne o pagamento antes de excluir.', 'LANCAMENTO_PAGO', 409);
-        }
-
         $alvos = collect([$lancamento]);
         if ($parcelasSeguintes && $lancamento->parcelamento_id) {
             $alvos = $alvos->merge(Lancamento::where('parcelamento_id', $lancamento->parcelamento_id)

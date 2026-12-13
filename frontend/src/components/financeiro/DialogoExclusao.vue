@@ -44,6 +44,7 @@ async function excluir() {
         <DialogTitle>Excluir lançamento</DialogTitle>
         <DialogDescription>
           <template v-if="lancamento">"{{ lancamento.descricao }}". </template>Excluídos saem da lista, dos totais e dos saldos.
+          <strong v-if="lancamento?.situacao === 'PAGO'">Ele já foi {{ lancamento.tipo === 'RECEITA' ? 'recebido' : 'pago' }}: o valor sai do saldo da conta{{ lancamento.conta ? ` ${lancamento.conta}` : '' }}.</strong>
           O registro fica guardado: marque "Mostrar excluídos" para vê-lo riscado.
         </DialogDescription>
       </DialogHeader>

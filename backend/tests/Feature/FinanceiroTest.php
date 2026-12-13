@@ -195,16 +195,19 @@ class FinanceiroTest extends TestCase
         $this->postJson("/api/financeiro/lancamentos/{$pago['id']}/baixa", ['data_pagamento' => '2026-11-03', 'conta_financeira_id' => $this->caixa->id])->assertOk();
 
         $this->deleteJson("/api/financeiro/lancamentos/{$p[0]['id']}")->assertUnprocessable()->assertJsonPath('errors.0.source.pointer', '/motivo');
-        $this->deleteJson("/api/financeiro/lancamentos/{$pago['id']}", ['motivo' => 'x'])->assertStatus(409);
+        $saldo = fn () => (float) collect($this->getJson('/api/financeiro/contas')->json('data'))->firstWhere('id', $this->caixa->id)['saldo_atual'];
+        $this->assertEquals(9950, $saldo());
+        $this->deleteJson("/api/financeiro/lancamentos/{$pago['id']}", ['motivo' => 'Duplicado'])->assertOk();
+        $this->assertEquals(10000, $saldo());
         $this->deleteJson("/api/financeiro/lancamentos/{$p[1]['id']}", ['motivo' => 'Lançado errado', 'parcelas_seguintes' => true])
             ->assertOk()->assertJsonCount(2, 'data')->assertJsonPath('data.0.excluido', true);
 
         // Fora da lista e dos totais por padrão; com excluidos=1 volta à lista, marcado, sem mexer nos totais.
-        $this->getJson('/api/financeiro/lancamentos?tipo=DESPESA')->assertJsonCount(2, 'data')
-            ->assertJsonPath('meta.totais.despesas', 150)->assertJsonPath('meta.totais.excluidos', 2);
+        $this->getJson('/api/financeiro/lancamentos?tipo=DESPESA')->assertJsonCount(1, 'data')
+            ->assertJsonPath('meta.totais.despesas', 100)->assertJsonPath('meta.totais.excluidos', 3);
         $lista = $this->getJson('/api/financeiro/lancamentos?tipo=DESPESA&excluidos=1')->assertJsonCount(4, 'data')
-            ->assertJsonPath('meta.totais.despesas', 150)->json('data');
-        $this->assertSame(2, collect($lista)->where('excluido', true)->count());
+            ->assertJsonPath('meta.totais.despesas', 100)->json('data');
+        $this->assertSame(3, collect($lista)->where('excluido', true)->count());
 
         // Ficha e histórico continuam acessíveis; alterar, baixar ou excluir de novo, não.
         $this->getJson("/api/financeiro/lancamentos/{$p[1]['id']}")->assertOk()
