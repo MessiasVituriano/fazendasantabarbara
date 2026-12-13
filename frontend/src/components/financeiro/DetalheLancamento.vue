@@ -154,7 +154,7 @@ const mudancas = (h) => {
             <Button v-if="!l.excluido && l.situacao !== 'CANCELADO'" size="sm" variant="outline" @click="editar = true"><Pencil /> Editar</Button>
             <Button v-if="!l.excluido && l.situacao === 'PAGO'" size="sm" variant="outline" @click="estornoAberto = true"><Undo2 /> Estornar</Button>
             <Button v-if="!l.excluido && ['PENDENTE', 'VENCIDO'].includes(l.situacao)" size="sm" variant="ghost" class="text-destructive" @click="cancelarAberto = true"><Ban /> Cancelar</Button>
-            <Button v-if="!l.excluido && l.situacao !== 'PAGO'" size="sm" variant="ghost" class="text-destructive" @click="excluirAberto = true"><Trash2 /> Excluir</Button>
+            <Button v-if="!l.excluido" size="sm" variant="ghost" class="text-destructive" @click="excluirAberto = true"><Trash2 /> Excluir</Button>
           </div>
 
           <dl class="grid grid-cols-2 gap-x-4 gap-y-3 text-sm">
