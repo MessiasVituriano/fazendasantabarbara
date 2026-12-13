@@ -193,6 +193,29 @@ class ServicoFinanceiro
         }));
     }
 
+    /**
+     * Exclui (logicamente) o lançamento: sai de listas, totais e saldos, mas continua guardado e consultável como excluído.
+     * Pago precisa ser estornado antes, para o saldo da conta não mudar sem rastro.
+     */
+    public function excluir(Lancamento $lancamento, string $motivo, bool $parcelasSeguintes = false): Collection
+    {
+        if ($lancamento->situacao === SituacaoLancamento::PAGO) {
+            throw new RegraNegocioException('Este lançamento já foi pago. Estorne o pagamento antes de excluir.', 'LANCAMENTO_PAGO', 409);
+        }
+
+        $alvos = collect([$lancamento]);
+        if ($parcelasSeguintes && $lancamento->parcelamento_id) {
+            $alvos = $alvos->merge(Lancamento::where('parcelamento_id', $lancamento->parcelamento_id)
+                ->where('parcela', '>', $lancamento->parcela)->where('situacao', '!=', SituacaoLancamento::PAGO)->get());
+        }
+
+        return DB::transaction(fn () => $alvos->each(function (Lancamento $l) use ($motivo) {
+            $l->forceFill(['motivo_exclusao' => $motivo, 'excluido_por' => Auth::id()])->saveQuietly();
+            $l->extraAuditoria = ['motivo' => $motivo];
+            $l->delete();
+        }));
+    }
+
     /** Registra um aporte ou retirada de investidor: o dinheiro já entrou ou saiu da conta. */
     public function registrarMovimentoCapital(array $dados): MovimentoCapital
     {

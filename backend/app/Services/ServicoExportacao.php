@@ -72,7 +72,7 @@ class ServicoExportacao
         foreach ($fazendas as $fazenda) {
             $this->contexto->executarEm($fazenda, function (Fazenda $fazenda) use ($zip) {
                 foreach (self::MODELOS as $modelo) {
-                    $linhas = $modelo::query()->orderBy('id')->get()->map(fn ($registro) => $registro->getAttributes());
+                    $linhas = $modelo::query()->when(method_exists($modelo, 'bootSoftDeletes'), fn ($q) => $q->withTrashed())->orderBy('id')->get()->map(fn ($registro) => $registro->getAttributes());
                     $zip->addFromString("fazenda-{$fazenda->id}/".(new $modelo)->getTable().'.json', $this->json($linhas));
                 }
                 foreach (['fotos' => FotoAnimal::disco(), 'anexos' => Storage::disk(AnexoLancamento::disco())] as $tipo => $disco) {

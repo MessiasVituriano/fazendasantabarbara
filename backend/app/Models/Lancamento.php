@@ -14,6 +14,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Carbon;
 
 /**
@@ -23,11 +24,12 @@ use Illuminate\Support\Carbon;
  *  - competência: quando o fato econômico aconteceu (base do demonstrativo de resultado e dos custos do lote);
  *  - vencimento:  quando deve ser pago (base de contas a pagar/receber e da projeção de caixa);
  *  - pagamento:   quando o dinheiro de fato entrou/saiu (base do fluxo de caixa e do saldo).
- * Cancelados nunca entram em totais. Nada é excluído: cancela-se, e a trilha fica em historico_alteracoes.
+ * Cancelados nunca entram em totais, e a trilha fica em historico_alteracoes.
+ * Excluídos (exclusão lógica, deleted_at) somem de todas as consultas; só aparecem com withTrashed(), na lista de lançamentos.
  */
 class Lancamento extends Model
 {
-    use Auditavel, HasFactory, PertenceAFazenda;
+    use Auditavel, HasFactory, PertenceAFazenda, SoftDeletes;
 
     protected $table = 'lancamentos';
 
@@ -35,7 +37,7 @@ class Lancamento extends Model
         'tipo', 'descricao', 'categoria_id', 'grupo_custo', 'valor',
         'data_competencia', 'data_vencimento', 'situacao', 'data_pagamento', 'valor_pago',
         'conta_financeira_id', 'forma_pagamento', 'pessoa_id', 'lote_id', 'documento', 'observacoes',
-        'parcelamento_id', 'parcela', 'total_parcelas', 'motivo_cancelamento', 'criado_por', 'atualizado_por',
+        'parcelamento_id', 'parcela', 'total_parcelas', 'motivo_cancelamento', 'motivo_exclusao', 'excluido_por', 'criado_por', 'atualizado_por',
     ];
 
     protected $attributes = ['situacao' => 'PENDENTE'];

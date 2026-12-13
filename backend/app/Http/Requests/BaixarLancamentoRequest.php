@@ -26,7 +26,7 @@ class BaixarLancamentoRequest extends FormRequest
 
         return [
             'ids' => $emLote ? ['required', 'array', 'min:1', 'max:200'] : ['prohibited'],
-            'ids.*' => ['integer', 'distinct', $this->existeNaFazenda('lancamentos')],
+            'ids.*' => ['integer', 'distinct', $this->existeNaFazenda('lancamentos')->whereNull('deleted_at')],
             'data_pagamento' => ['required', 'date_format:Y-m-d', 'before_or_equal:today'],
             'conta_financeira_id' => ['required', 'integer', $this->existeNaFazenda('contas_financeiras')],
             'forma_pagamento' => ['nullable', Rule::enum(FormaPagamento::class)],
