@@ -1,6 +1,6 @@
 <script setup>
 import { computed } from 'vue'
-import { ArrowLeftRight, Beef, Boxes, CalendarClock, Fence, HandCoins, Landmark, LayoutDashboard, Milk, Scale, Settings2, Syringe, Tags, UserCog, Wallet, Warehouse, Waves, Zap } from '@lucide/vue'
+import { ArrowLeftRight, Beef, Boxes, CalendarClock, Fence, Ham, HandCoins, Landmark, LayoutDashboard, Milk, Ribbon, Scale, Settings2, Syringe, Tags, UserCog, Wallet, Warehouse, Waves, Zap } from '@lucide/vue'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { useRoute } from 'vue-router'
 import { useSessao } from '@/composables/useSessao'
@@ -25,6 +25,8 @@ const TODOS = [
   { rotulo: 'Sanidade', icone: Syringe, para: '/sanidade' },
   { rotulo: 'Estoque', icone: Warehouse, para: '/estoque' },
   { rotulo: 'Rebanho', icone: Tags, para: '/animais' },
+  { rotulo: 'Equinos', icone: Ribbon, para: '/equinos' },
+  { rotulo: 'Suínos', icone: Ham, para: '/suinos' },
   { rotulo: 'Lotes', icone: Boxes, para: '/lotes', gestor: true },
   { rotulo: 'Piquetes', icone: Fence, para: '/piquetes' },
   { secao: 'Administração', rotulo: 'Usuários', icone: UserCog, para: '/usuarios', gestor: true },

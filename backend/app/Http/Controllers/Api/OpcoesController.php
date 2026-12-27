@@ -17,9 +17,12 @@ class OpcoesController extends Controller
         );
 
         return response()->json(['data' => [
+            'especie' => $opcoes(Enums\Especie::class),
             'aptidao' => $opcoes(Enums\Aptidao::class),
             'sexo' => $opcoes(Enums\Sexo::class),
             'categoria' => $opcoes(Enums\Categoria::class),
+            'categoria_equino' => $opcoes(Enums\CategoriaEquino::class),
+            'categoria_suino' => $opcoes(Enums\CategoriaSuino::class),
             'status_reprodutivo' => $opcoes(Enums\StatusReprodutivo::class),
             'status_geral' => $opcoes(Enums\StatusGeral::class),
             'periodo' => $opcoes(Enums\Periodo::class),

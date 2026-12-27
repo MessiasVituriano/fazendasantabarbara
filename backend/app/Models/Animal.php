@@ -5,6 +5,9 @@ namespace App\Models;
 use App\Casts\Data;
 use App\Enums\Aptidao;
 use App\Enums\Categoria;
+use App\Enums\CategoriaEquino;
+use App\Enums\CategoriaSuino;
+use App\Enums\Especie;
 use App\Enums\Sexo;
 use App\Enums\StatusGeral;
 use App\Enums\StatusReprodutivo;
@@ -23,12 +26,13 @@ class Animal extends Model
     protected $table = 'animais';
 
     protected $fillable = [
-        'brinco', 'nome', 'sexo', 'data_nascimento', 'aptidao', 'categoria',
+        'especie', 'brinco', 'nome', 'sexo', 'data_nascimento', 'aptidao', 'categoria',
         'status_reprodutivo', 'status_geral', 'mae_id',
         'data_prevista_toque', 'data_provavel_parto', 'data_prevista_secagem',
     ];
 
     protected $attributes = [
+        'especie' => 'BOVINO',
         'status_reprodutivo' => 'APTA',
         'status_geral' => 'ATIVO',
     ];
@@ -36,9 +40,8 @@ class Animal extends Model
     protected function casts(): array
     {
         return [
+            'especie' => Especie::class,
             'sexo' => Sexo::class,
-            'aptidao' => Aptidao::class,
-            'categoria' => Categoria::class,
             'status_reprodutivo' => StatusReprodutivo::class,
             'status_geral' => StatusGeral::class,
             'data_nascimento' => Data::class,
@@ -46,6 +49,30 @@ class Animal extends Model
             'data_provavel_parto' => Data::class,
             'data_prevista_secagem' => Data::class,
         ];
+    }
+
+    public function categoriaEnum(): Categoria|CategoriaEquino|CategoriaSuino|null
+    {
+        return match ($this->especie) {
+            Especie::EQUINO => CategoriaEquino::tryFrom($this->categoria),
+            Especie::SUINO => CategoriaSuino::tryFrom($this->categoria),
+            default => Categoria::tryFrom($this->categoria),
+        };
+    }
+
+    public function aptidaoEnum(): ?Aptidao
+    {
+        return Aptidao::tryFrom($this->aptidao);
+    }
+
+    public function getCategoriaLabelAttribute(): string
+    {
+        return $this->categoriaEnum()?->label() ?? $this->categoria ?? '';
+    }
+
+    public function getAptidaoLabelAttribute(): string
+    {
+        return $this->aptidaoEnum()?->label() ?? $this->aptidao ?? '';
     }
 
     public function mae(): BelongsTo

@@ -40,17 +40,32 @@ const timeline = ref([])
 const crescimento = ref(null)
 const erroCarga = ref([])
 
+const especie = computed(() => animal.value?.especie ?? 'BOVINO')
+const ehBovino = computed(() => especie.value === 'BOVINO')
+const ehEquino = computed(() => especie.value === 'EQUINO')
+const ehSuino = computed(() => especie.value === 'SUINO')
+const temCrescimento = computed(() => !ehEquino.value)
+const temLeite = computed(() => ehBovino.value)
+const rotaLista = computed(() => {
+  if (ehEquino.value) return '/equinos'
+  if (ehSuino.value) return '/suinos'
+  return '/animais'
+})
+
 async function carregar() {
   try {
-    const [a, t, c] = await Promise.all([
+    const [a, t] = await Promise.all([
       http.get(`/animais/${props.id}`),
       http.get(`/animais/${props.id}/timeline`),
-      http.get(`/animais/${props.id}/crescimento`).catch(() => null), // sem conexão e sem cache: a ficha abre mesmo assim
     ])
     animal.value = a.data.data
     timeline.value = t.data.data
-    crescimento.value = c?.data.data ?? null
     erroCarga.value = []
+    if (animal.value.especie !== 'EQUINO') {
+      crescimento.value = (await http.get(`/animais/${props.id}/crescimento`).catch(() => null))?.data.data ?? null
+    } else {
+      crescimento.value = null
+    }
   } catch (e) {
     erroCarga.value = e.mensagens
   }
@@ -58,23 +73,26 @@ async function carregar() {
 watch(() => props.id, carregar, { immediate: true })
 
 const femea = computed(() => animal.value?.sexo === 'F')
-const dados = computed(() => animal.value && [
-  ['Idade', idade(animal.value.data_nascimento)],
-  ['Nascimento', dataBr(animal.value.data_nascimento)],
-  ['Aptidão', animal.value.aptidao_label],
-  ['Categoria', animal.value.categoria_label],
-  ['Status geral', animal.value.status_geral_label],
-  ...(femea.value ? [['Status reprodutivo', animal.value.status_reprodutivo_label]] : []),
-  ['Mãe', animal.value.mae?.brinco ?? '—'],
-  ['Piquete atual', animal.value.piquete_atual ? `${animal.value.piquete_atual.identificacao} desde ${dataBr(animal.value.piquete_atual.desde)}` : '—'],
-])
+const dados = computed(() => {
+  if (!animal.value) return null
+  const linhas = [
+    ['Idade', idade(animal.value.data_nascimento)],
+    ['Nascimento', dataBr(animal.value.data_nascimento)],
+  ]
+  if (animal.value.aptidao_label) linhas.push(['Aptidão', animal.value.aptidao_label])
+  linhas.push(['Categoria', animal.value.categoria_label])
+  linhas.push(['Status geral', animal.value.status_geral_label])
+  if (femea.value) linhas.push(['Status reprodutivo', animal.value.status_reprodutivo_label])
+  linhas.push(['Mãe', animal.value.mae?.brinco ?? '—'])
+  linhas.push(['Piquete atual', animal.value.piquete_atual ? `${animal.value.piquete_atual.identificacao} desde ${dataBr(animal.value.piquete_atual.desde)}` : '—'])
+  return linhas
+})
 const projecoes = computed(() => animal.value && [
   ['Toque previsto', animal.value.data_prevista_toque],
   ['Secagem prevista', animal.value.data_prevista_secagem],
   ['Parto provável', animal.value.data_provavel_parto],
 ].filter(([, v]) => v))
 
-// Crescimento: tendência das pesagens recentes, projeção e previsão para o peso alvo.
 const tend = computed(() => crescimento.value?.tendencia)
 const graficoPeso = computed(() => {
   const c = crescimento.value
@@ -139,12 +157,12 @@ function aplicacaoSalva(aplicacao) {
 <template>
   <CabecalhoPagina :titulo="animal ? (animal.nome || animal.brinco) : 'Ficha do animal'">
     <template #antes-titulo>
-      <Button as-child variant="ghost" size="icon" class="-ml-2"><RouterLink to="/animais" aria-label="Voltar ao rebanho"><ArrowLeft /></RouterLink></Button>
+      <Button as-child variant="ghost" size="icon" class="-ml-2"><RouterLink :to="rotaLista" aria-label="Voltar"><ArrowLeft /></RouterLink></Button>
     </template>
     <template v-if="animal" #acoes>
       <Button v-if="femea" @click="abrir('evento')"><HeartPulse /> Evento</Button>
-      <Button variant="outline" @click="abrir('pesagem')"><Scale /> Pesagem</Button>
-      <Button v-if="femea" variant="outline" @click="abrir('producao')"><Milk /> Produção</Button>
+      <Button v-if="temCrescimento" variant="outline" @click="abrir('pesagem')"><Scale /> Pesagem</Button>
+      <Button v-if="temLeite && femea" variant="outline" @click="abrir('producao')"><Milk /> Produção</Button>
       <Button variant="outline" @click="abrir('vacina')"><Syringe /> Vacina/medicamento</Button>
       <Button as-child variant="outline"><RouterLink :to="`/registro-rapido/${animal.id}`"><Zap /> Registro rápido</RouterLink></Button>
       <Button variant="outline" @click="tagAberta = true"><Nfc /> Tag NFC</Button>
@@ -165,6 +183,7 @@ function aplicacaoSalva(aplicacao) {
             <Badge variant="outline" class="font-mono">{{ animal.brinco }}</Badge>
             <Badge variant="secondary">{{ animal.categoria_label }}</Badge>
             <Badge variant="secondary">{{ idade(animal.data_nascimento) }}</Badge>
+            <Badge v-if="!ehBovino" variant="outline">{{ animal.especie_label }}</Badge>
           </div>
         </div>
       </div>
@@ -175,7 +194,7 @@ function aplicacaoSalva(aplicacao) {
         <AlertDescription>{{ animal.alerta.mensagem }}</AlertDescription>
       </Alert>
 
-      <Card v-if="graficoPeso">
+      <Card v-if="temCrescimento && graficoPeso">
         <CardHeader class="flex flex-wrap items-start justify-between gap-2">
           <CardTitle class="flex items-center gap-2"><Scale class="size-4" /> Crescimento</CardTitle>
           <component :is="ehGestor ? 'RouterLink' : 'span'" v-if="crescimento.lote" :to="ehGestor ? `/lotes/${crescimento.lote.id}` : undefined"
@@ -235,7 +254,7 @@ function aplicacaoSalva(aplicacao) {
         </CardContent>
       </Card>
 
-      <EstimativasPeso v-if="estimativaPorFoto" :animal="animal" :descricao-animal="descricaoAnimal" @registrar-balanca="abrir('pesagem')" />
+      <EstimativasPeso v-if="temCrescimento && estimativaPorFoto" :animal="animal" :descricao-animal="descricaoAnimal" @registrar-balanca="abrir('pesagem')" />
 
       <div class="grid gap-4 lg:grid-cols-3">
         <div class="space-y-4">

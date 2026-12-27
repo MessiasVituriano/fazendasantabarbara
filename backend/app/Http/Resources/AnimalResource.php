@@ -16,6 +16,8 @@ class AnimalResource extends JsonResource
 
         return [
             'id' => $this->id,
+            'especie' => $this->especie,
+            'especie_label' => $this->especie->label(),
             'brinco' => $this->brinco,
             'nome' => $this->nome,
             'sexo' => $this->sexo,
@@ -23,9 +25,9 @@ class AnimalResource extends JsonResource
             'data_nascimento' => $this->data_nascimento?->toDateString(),
             'idade_dias' => (int) $this->data_nascimento?->diffInDays(Carbon::today()),
             'aptidao' => $this->aptidao,
-            'aptidao_label' => $this->aptidao->label(),
+            'aptidao_label' => $this->aptidao_label,
             'categoria' => $this->categoria,
-            'categoria_label' => $this->categoria->label(),
+            'categoria_label' => $this->categoria_label,
             'status_reprodutivo' => $this->status_reprodutivo,
             'status_reprodutivo_label' => $this->status_reprodutivo->label(),
             'status_geral' => $this->status_geral,
@@ -36,7 +38,6 @@ class AnimalResource extends JsonResource
                 'brinco' => $this->mae->brinco,
                 'nome' => $this->mae->nome,
             ] : null),
-            // Foto principal (null = o front exibe a silhueta ilustrada).
             'foto' => $this->whenLoaded('fotoPrincipal', fn () => $this->fotoPrincipal ? [
                 'id' => $this->fotoPrincipal->id,
                 'url' => $this->fotoPrincipal->url,
@@ -50,7 +51,6 @@ class AnimalResource extends JsonResource
                 'identificacao' => $this->pastoreioAtual->piquete?->identificacao,
                 'desde' => $this->pastoreioAtual->data_entrada->toDateString(),
             ] : null),
-            // RF04: presentes quando a consulta usa o scope comCarencia().
             $this->mergeWhen(array_key_exists('em_carencia', $this->resource->getAttributes()), fn () => [
                 'em_carencia' => $emCarencia,
                 'carencia_ate' => $this->carencia_ate ? Carbon::parse($this->carencia_ate)->toDateString() : null,
@@ -61,7 +61,6 @@ class AnimalResource extends JsonResource
                         .'. Leite e carne não podem ser comercializados.',
                 ] : null,
             ]),
-            // Lista de abate: tendência de peso e previsão para o peso alvo.
             'crescimento' => $this->when(array_key_exists('crescimento', $this->resource->getAttributes()), fn () => $this->resource->getAttributes()['crescimento']),
             'created_at' => $this->created_at,
             'updated_at' => $this->updated_at,
