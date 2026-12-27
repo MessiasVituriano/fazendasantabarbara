@@ -7,11 +7,15 @@ import { dataBr, idade } from '../formatos'
 import AvatarAnimal from './AvatarAnimal.vue'
 import { corReprodutivo } from './cores'
 
-const props = defineProps({ animal: { type: Object, required: true } })
+const props = defineProps({
+  animal: { type: Object, required: true },
+  rota: { type: String, default: null },
+})
 
 const a = computed(() => props.animal)
+const link = computed(() => props.rota ?? `/animais/${a.value.id}`)
 const femea = computed(() => a.value.sexo === 'F')
-const mostrarReprodutivo = computed(() => femea.value && a.value.categoria !== 'BEZERRO')
+const mostrarReprodutivo = computed(() => femea.value && !['BEZERRO', 'POTRO', 'POTRA', 'LEITAO', 'LEITOA'].includes(a.value.categoria))
 const proximaData = computed(() => [
   ['Toque', a.value.data_prevista_toque, Stethoscope],
   ['Secagem', a.value.data_prevista_secagem, DropletOff],
@@ -20,7 +24,7 @@ const proximaData = computed(() => [
 </script>
 
 <template>
-  <RouterLink :to="`/animais/${a.id}`" class="group rounded-xl focus-visible:outline-2 focus-visible:outline-ring">
+  <RouterLink :to="link" class="group rounded-xl focus-visible:outline-2 focus-visible:outline-ring">
     <Card class="h-full gap-0 py-0 transition hover:shadow-md" :class="a.em_carencia ? 'border-destructive/50' : ''">
       <div class="flex gap-3 p-4">
         <AvatarAnimal :animal="a" :tamanho="52" />

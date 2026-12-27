@@ -21,36 +21,51 @@ import { useOpcoes } from '../composables/useOpcoes'
 import { useSessao } from '../composables/useSessao'
 import { idade } from '../formatos'
 
+const props = defineProps({ especie: { type: String, default: 'BOVINO' } })
+
+const CONF = {
+  BOVINO: { titulo: 'Rebanho', singular: 'animal', rota: '/animais', temAptidao: true, categoriaChave: 'categoria' },
+  EQUINO: { titulo: 'Equinos', singular: 'equino', rota: '/equinos', temAptidao: false, categoriaChave: 'categoria_equino' },
+  SUINO: { titulo: 'Suínos', singular: 'suíno', rota: '/suinos', temAptidao: false, categoriaChave: 'categoria_suino' },
+}
+const conf = computed(() => CONF[props.especie])
+
 const router = useRouter()
 const { ehGestor } = useSessao()
 const { opcoes } = useOpcoes()
 const itens = computed(() => opcoes.value ?? {})
+const listaCategorias = computed(() => itens.value[conf.value.categoriaChave] ?? [])
+const primeiraCategoria = computed(() => listaCategorias.value[0]?.value ?? '')
 
-// Selects do Reka UI não aceitam '' como valor: "todos" representa sem filtro.
 const TODOS = 'todos'
 const filtros = reactive({ busca: '', categoria: TODOS, aptidao: TODOS, sexo: TODOS, status_geral: 'ATIVO' })
-const seletores = computed(() => [
-  { chave: 'categoria', todos: 'Todas as categorias', lista: itens.value.categoria, classe: 'w-48' },
-  { chave: 'aptidao', todos: 'Todas as aptidões', lista: itens.value.aptidao, classe: 'w-44' },
-  { chave: 'sexo', todos: 'Machos e fêmeas', lista: itens.value.sexo, classe: 'w-44' },
-])
+const seletores = computed(() => {
+  const base = [
+    { chave: 'categoria', todos: 'Todas as categorias', lista: listaCategorias.value, classe: 'w-48' },
+    { chave: 'sexo', todos: 'Machos e fêmeas', lista: itens.value.sexo, classe: 'w-44' },
+  ]
+  if (conf.value.temAptidao) {
+    base.splice(1, 0, { chave: 'aptidao', todos: 'Todas as aptidões', lista: itens.value.aptidao, classe: 'w-44' })
+  }
+  return base
+})
 const pagina = ref(1)
 const POR_PAGINA = 24
 const animais = ref([])
 const meta = ref({ total: 0, last_page: 1 })
 const carregando = ref(false)
-const modo = useLocalStorage('rebanho.modo', 'cartoes')
+const modo = useLocalStorage(`${props.especie.toLowerCase()}.modo`, 'cartoes')
 
 async function carregar() {
   carregando.value = true
   try {
-    const params = { page: pagina.value, por_pagina: POR_PAGINA }
+    const params = { page: pagina.value, por_pagina: POR_PAGINA, especie: props.especie }
     for (const [k, v] of Object.entries(filtros)) if (v && v !== TODOS) params[k] = v
     const { data } = await http.get('/animais', { params })
     animais.value = data.data
     meta.value = data.meta
   } catch (e) {
-    toast.error('Não foi possível carregar o rebanho', { description: e.mensagens?.[0] })
+    toast.error(`Não foi possível carregar ${conf.value.titulo.toLowerCase()}`, { description: e.mensagens?.[0] })
   } finally {
     carregando.value = false
   }
@@ -61,32 +76,52 @@ watch(filtros, () => {
   atraso = setTimeout(() => { pagina.value = 1; carregar() }, 250)
 })
 watch(pagina, carregar)
+watch(() => props.especie, () => {
+  filtros.busca = ''
+  filtros.categoria = TODOS
+  filtros.aptidao = TODOS
+  filtros.sexo = TODOS
+  filtros.status_geral = 'ATIVO'
+  pagina.value = 1
+  carregar()
+})
 carregar()
+
+function rotaAnimal(id) {
+  return `${conf.value.rota}/${id}`
+}
 
 // Cadastro
 const aberto = ref(false)
-const vazio = () => ({ brinco: '', nome: '', sexo: 'F', data_nascimento: '', aptidao: 'LEITE', categoria: 'NOVILHA' })
+const vazio = () => ({
+  especie: props.especie,
+  brinco: '', nome: '', sexo: 'F', data_nascimento: '',
+  aptidao: conf.value.temAptidao ? 'LEITE' : null,
+  categoria: primeiraCategoria.value,
+})
 const novo = ref(vazio())
 const { enviando, mensagens, campos, enviar } = useEnvio()
 async function salvar() {
   try {
-    const { data } = await enviar(() => http.post('/animais', { ...novo.value, nome: novo.value.nome || null }))
+    const payload = { ...novo.value, nome: novo.value.nome || null }
+    if (!conf.value.temAptidao) delete payload.aptidao
+    const { data } = await enviar(() => http.post('/animais', payload))
     aberto.value = false
     novo.value = vazio()
-    toast.success('Animal cadastrado', { description: data.data.brinco })
+    toast.success(`${conf.value.singular.charAt(0).toUpperCase() + conf.value.singular.slice(1)} cadastrado`, { description: data.data.brinco })
     carregar()
   } catch { /* erros exibidos no formulário */ }
 }
 </script>
 
 <template>
-  <CabecalhoPagina titulo="Rebanho" :contador="meta.total">
+  <CabecalhoPagina :titulo="conf.titulo" :contador="meta.total">
     <template #acoes>
       <div class="inline-flex rounded-md border p-0.5" role="group" aria-label="Modo de exibição">
         <Button size="icon" class="size-7" :variant="modo === 'cartoes' ? 'secondary' : 'ghost'" aria-label="Cartões" @click="modo = 'cartoes'"><LayoutGrid /></Button>
         <Button size="icon" class="size-7" :variant="modo === 'tabela' ? 'secondary' : 'ghost'" aria-label="Tabela" @click="modo = 'tabela'"><List /></Button>
       </div>
-      <Button v-if="ehGestor" @click="aberto = true"><Plus /> <span class="hidden sm:inline">Novo animal</span></Button>
+      <Button v-if="ehGestor" @click="aberto = true"><Plus /> <span class="hidden sm:inline">Novo {{ conf.singular }}</span></Button>
     </template>
     <template #filtros>
       <div class="relative w-full sm:w-56">
@@ -111,19 +146,20 @@ async function salvar() {
 
   <main class="px-4 py-6 md:px-6" :class="{ 'opacity-50': carregando }">
     <div v-if="modo === 'cartoes'" class="grid gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
-      <CartaoAnimal v-for="a in animais" :key="a.id" :animal="a" />
+      <CartaoAnimal v-for="a in animais" :key="a.id" :animal="a" :rota="rotaAnimal(a.id)" />
     </div>
 
     <div v-else class="overflow-hidden rounded-xl border bg-card">
       <Table>
         <TableHeader>
           <TableRow>
-            <TableHead>Animal</TableHead><TableHead>Sexo</TableHead><TableHead>Idade</TableHead><TableHead>Aptidão</TableHead>
+            <TableHead>Animal</TableHead><TableHead>Sexo</TableHead><TableHead>Idade</TableHead>
+            <TableHead v-if="conf.temAptidao">Aptidão</TableHead>
             <TableHead>Categoria</TableHead><TableHead>Reprodutivo</TableHead><TableHead>Piquete</TableHead><TableHead />
           </TableRow>
         </TableHeader>
         <TableBody>
-          <TableRow v-for="a in animais" :key="a.id" class="cursor-pointer" @click="router.push(`/animais/${a.id}`)">
+          <TableRow v-for="a in animais" :key="a.id" class="cursor-pointer" @click="router.push(rotaAnimal(a.id))">
             <TableCell>
               <div class="flex items-center gap-3">
                 <AvatarAnimal :animal="a" :tamanho="36" />
@@ -135,7 +171,7 @@ async function salvar() {
             </TableCell>
             <TableCell>{{ a.sexo_label }}</TableCell>
             <TableCell>{{ idade(a.data_nascimento) }}</TableCell>
-            <TableCell>{{ a.aptidao_label }}</TableCell>
+            <TableCell v-if="conf.temAptidao">{{ a.aptidao_label }}</TableCell>
             <TableCell><Badge variant="secondary">{{ a.categoria_label }}</Badge></TableCell>
             <TableCell>
               <Badge v-if="a.sexo === 'F'" class="border-transparent" :class="corReprodutivo[a.status_reprodutivo]">{{ a.status_reprodutivo_label }}</Badge>
@@ -152,8 +188,8 @@ async function salvar() {
 
     <div v-if="!animais.length && !carregando" class="flex flex-col items-center gap-2 py-16 text-center">
       <SearchX class="size-8 text-muted-foreground" />
-      <p class="font-medium">Nenhum animal encontrado</p>
-      <p class="text-sm text-muted-foreground">Ajuste os filtros ou cadastre um novo animal.</p>
+      <p class="font-medium">Nenhum {{ conf.singular }} encontrado</p>
+      <p class="text-sm text-muted-foreground">Ajuste os filtros ou cadastre um novo {{ conf.singular }}.</p>
     </div>
 
     <div v-if="meta.last_page > 1" class="mt-6 flex items-center justify-end gap-2 text-sm text-muted-foreground">
@@ -166,8 +202,8 @@ async function salvar() {
   <Dialog v-model:open="aberto">
     <DialogContent class="sm:max-w-lg">
       <DialogHeader>
-        <DialogTitle>Novo animal</DialogTitle>
-        <DialogDescription>Cadastre um animal no rebanho.</DialogDescription>
+        <DialogTitle>Novo {{ conf.singular }}</DialogTitle>
+        <DialogDescription>Cadastre um {{ conf.singular }} no plantel.</DialogDescription>
       </DialogHeader>
       <p v-if="mensagens.length && !Object.keys(campos).length" class="rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive">{{ mensagens[0] }}</p>
       <form id="form-animal" class="grid gap-4 sm:grid-cols-2" @submit.prevent="salvar">
@@ -190,7 +226,7 @@ async function salvar() {
           <Input id="nasc" v-model="novo.data_nascimento" type="date" :aria-invalid="!!campos.data_nascimento" />
           <p v-if="campos.data_nascimento" class="text-xs text-destructive">{{ campos.data_nascimento }}</p>
         </div>
-        <div class="grid gap-1.5">
+        <div v-if="conf.temAptidao" class="grid gap-1.5">
           <Label>Aptidão *</Label>
           <Select v-model="novo.aptidao"><SelectTrigger class="w-full"><SelectValue /></SelectTrigger>
             <SelectContent><SelectItem v-for="o in itens.aptidao" :key="o.value" :value="o.value">{{ o.label }}</SelectItem></SelectContent></Select>
@@ -198,7 +234,7 @@ async function salvar() {
         <div class="grid gap-1.5">
           <Label>Categoria *</Label>
           <Select v-model="novo.categoria"><SelectTrigger class="w-full"><SelectValue /></SelectTrigger>
-            <SelectContent><SelectItem v-for="o in itens.categoria" :key="o.value" :value="o.value">{{ o.label }}</SelectItem></SelectContent></Select>
+            <SelectContent><SelectItem v-for="o in listaCategorias" :key="o.value" :value="o.value">{{ o.label }}</SelectItem></SelectContent></Select>
         </div>
       </form>
       <DialogFooter>

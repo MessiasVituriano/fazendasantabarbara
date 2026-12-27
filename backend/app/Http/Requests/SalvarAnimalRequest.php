@@ -4,6 +4,9 @@ namespace App\Http\Requests;
 
 use App\Enums\Aptidao;
 use App\Enums\Categoria;
+use App\Enums\CategoriaEquino;
+use App\Enums\CategoriaSuino;
+use App\Enums\Especie;
 use App\Enums\Sexo;
 use App\Enums\StatusGeral;
 use App\Enums\StatusReprodutivo;
@@ -19,14 +22,22 @@ class SalvarAnimalRequest extends FormRequest
     {
         $animal = $this->route('animal');
         $obrigatorio = $animal ? 'sometimes' : 'required';
+        $especie = Especie::tryFrom($this->input('especie', $animal?->especie?->value ?? 'BOVINO'));
+
+        $categoriaEnum = match ($especie) {
+            Especie::EQUINO => CategoriaEquino::class,
+            Especie::SUINO => CategoriaSuino::class,
+            default => Categoria::class,
+        };
 
         return [
-            'brinco' => [$obrigatorio, 'string', 'max:50', $this->unicoNaFazenda('animais', 'brinco')->ignore($animal)],
+            'especie' => [$obrigatorio, Rule::enum(Especie::class)],
+            'brinco' => [$obrigatorio, 'string', 'max:50', $this->unicoNaFazenda('animais', 'brinco')->where('especie', $especie->value)->ignore($animal)],
             'nome' => ['nullable', 'string', 'max:100'],
             'sexo' => [$obrigatorio, Rule::enum(Sexo::class)],
             'data_nascimento' => [$obrigatorio, 'date', 'before_or_equal:today'],
-            'aptidao' => [$obrigatorio, Rule::enum(Aptidao::class)],
-            'categoria' => [$obrigatorio, Rule::enum(Categoria::class)],
+            'aptidao' => [$especie === Especie::BOVINO ? $obrigatorio : 'nullable', Rule::enum(Aptidao::class)->nullable()],
+            'categoria' => [$obrigatorio, Rule::enum($categoriaEnum)],
             'status_reprodutivo' => ['sometimes', Rule::enum(StatusReprodutivo::class)],
             'status_geral' => ['sometimes', Rule::enum(StatusGeral::class)],
             'mae_id' => [

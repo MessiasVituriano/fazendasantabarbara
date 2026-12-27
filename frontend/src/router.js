@@ -18,8 +18,12 @@ const router = createRouter({
     { path: '/conta', name: 'conta', component: () => import('./views/ContaView.vue'), meta: { dono: true } },
     { path: '/', redirect: '/financeiro' },
     { path: '/painel', name: 'painel', component: () => import('./views/PainelView.vue'), meta: SO_GESTOR },
-    { path: '/animais', name: 'animais', component: () => import('./views/AnimaisView.vue') },
+    { path: '/animais', name: 'animais', component: () => import('./views/AnimaisView.vue'), props: { especie: 'BOVINO' } },
     { path: '/animais/:id', name: 'animal', component: () => import('./views/AnimalView.vue'), props: true },
+    { path: '/equinos', name: 'equinos', component: () => import('./views/AnimaisView.vue'), props: { especie: 'EQUINO' } },
+    { path: '/equinos/:id', name: 'equino', component: () => import('./views/AnimalView.vue'), props: true },
+    { path: '/suinos', name: 'suinos', component: () => import('./views/AnimaisView.vue'), props: { especie: 'SUINO' } },
+    { path: '/suinos/:id', name: 'suino', component: () => import('./views/AnimalView.vue'), props: true },
     { path: '/ordenha', name: 'ordenha', component: () => import('./views/OrdenhaView.vue') },
     { path: '/pesagens', name: 'pesagens', component: () => import('./views/PesagensView.vue') },
     // Tela cheia do curral; /registro-rapido/:id?fazenda=N é o link gravado na tag NFC do animal.

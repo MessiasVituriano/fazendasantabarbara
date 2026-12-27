@@ -17,6 +17,7 @@ class AnimalController extends Controller
         $animais = Animal::query()
             ->with(['mae:id,brinco,nome', 'pastoreioAtual.piquete:id,identificacao', 'fotoPrincipal'])
             ->comCarencia()
+            ->when($request->query('especie'), fn ($q, $v) => $q->where('especie', $v))
             ->when($request->query('busca'), fn ($q, $busca) => $q->where(fn ($q) => $q
                 ->whereLike('brinco', "%{$busca}%")
                 ->orWhereLike('nome', "%{$busca}%")))
